@@ -141,7 +141,7 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
           const SizedBox(height: 16),
           _buildTextField(
             controller: value.colorTextEditor,
-            label: 'Color'.tr,
+            label: 'Colour'.tr,
             hint: 'BLACK',
           ),
           const SizedBox(height: 16),
@@ -158,8 +158,8 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
               Expanded(
                 child: _buildTextField(
                   controller: value.measurementValueTextEditor,
-                  label: 'Amount'.tr,
-                  hint: '100',
+                  label: 'Quantity'.tr,
+                  hint: '10',
                   keyboardType: TextInputType.number,
                 ),
               ),
@@ -168,7 +168,7 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 4),
             child: Text(
-              'Amount is size (e.g. 100 ml). Not the sell price.'.tr,
+              'Quantity is how many you have in stock. Not the sell price.'.tr,
               style: TextStyle(
                   fontFamily: 'regular', fontSize: 11, color: Colors.grey[600]),
             ),
@@ -211,7 +211,7 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
           ],
         ),
         Text(
-          'Optional. Each variant needs its own Unit + Amount (e.g. 100 ml vs 200 ml).'.tr,
+          'Optional. Each variant needs its own Unit + Quantity.'.tr,
           style: TextStyle(
               fontFamily: 'regular', fontSize: 12, color: Colors.grey[600]),
         ),
@@ -252,7 +252,7 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
                 const SizedBox(height: 8),
                 _buildTextField(
                   controller: row.color,
-                  label: 'Color'.tr,
+                  label: 'Colour'.tr,
                   hint: 'BLACK',
                 ),
                 const SizedBox(height: 8),
@@ -270,8 +270,8 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
                     Expanded(
                       child: _buildTextField(
                         controller: row.measurementValue,
-                        label: 'Amount'.tr,
-                        hint: '100',
+                        label: 'Quantity'.tr,
+                        hint: '10',
                         keyboardType: TextInputType.number,
                       ),
                     ),
@@ -282,7 +282,7 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Amount only (not sell price).'.tr,
+                      'Quantity on hand (not sell price).'.tr,
                       style: TextStyle(
                           fontFamily: 'regular',
                           fontSize: 11,
@@ -299,40 +299,29 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
                         label: 'Original'.tr,
                         hint: '79900',
                         keyboardType: TextInputType.number,
+                        onChanged: (_) => value.onVariantOriginalOrDiscount(row),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _buildTextField(
-                        controller: row.sellPrice,
-                        label: 'Sell Price'.tr,
-                        hint: '74900',
+                        controller: row.discount,
+                        label: 'Discount'.tr,
+                        hint: '10',
+                        suffixText: '%',
                         keyboardType: TextInputType.number,
+                        onChanged: (_) => value.onVariantOriginalOrDiscount(row),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildTextField(
-                        controller: row.discount,
-                        label: 'Discount'.tr,
-                        hint: '5000',
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildTextField(
-                        controller: row.inStock,
-                        label: 'Stock'.tr,
-                        hint: '10',
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
+                _buildTextField(
+                  controller: row.sellPrice,
+                  label: 'Sell Price'.tr,
+                  hint: '74900',
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => value.onVariantSellChanged(row),
                 ),
                 const SizedBox(height: 8),
                 Align(
@@ -353,9 +342,10 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
                     final pathIndex =
                         CreateProductsController.galleryViews.indexOf(label);
                     final galleryIndex = pathIndex >= 0 ? pathIndex : viewIndex;
-                    final path = galleryIndex < row.gallery.length
+                    final rawPath = galleryIndex < row.gallery.length
                         ? row.gallery[galleryIndex]
                         : '';
+                    final path = AppImage.isValidPath(rawPath) ? rawPath : '';
                     return Expanded(
                       child: Padding(
                         padding: EdgeInsets.only(
@@ -423,8 +413,9 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
               child: _buildTextField(
                 controller: value.discountTextEditor,
                 label: 'Discount'.tr,
-                hint: '5000',
-                prefixIcon: Icon(Icons.currency_rupee, color: Colors.grey[600]),
+                hint: '10',
+                suffixText: '%',
+                prefixIcon: Icon(Icons.percent, color: Colors.grey[600]),
                 keyboardType: TextInputType.number,
                 onChanged: (txt) => value.onDiscountPrice(txt),
               ),
@@ -434,7 +425,7 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
         Padding(
           padding: const EdgeInsets.only(top: 6, left: 4),
           child: Text(
-            'Discount is amount off (e.g. 5000), not percent. Sell Price is separate from Amount/Unit.'.tr,
+            'Coupon discount is a percentage off (e.g. 10%). Sell price updates from Original.'.tr,
             style: TextStyle(
                 fontFamily: 'regular', fontSize: 11, color: Colors.grey[600]),
           ),
@@ -450,14 +441,6 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
           ),
           keyboardType: TextInputType.number,
           onChanged: (txt) => value.onSellPriceChanged(txt),
-        ),
-        const SizedBox(height: 16),
-        _buildTextField(
-          controller: value.stockQtyTextEditor,
-          label: 'Stock'.tr,
-          hint: 'Quantity on hand'.tr,
-          prefixIcon: Icon(Icons.inventory_2_outlined, color: Colors.grey[600]),
-          keyboardType: TextInputType.number,
         ),
         if (TaxHelper.isAvailable && value.sellPriceTextEditor.text.isNotEmpty)
           Padding(
@@ -628,6 +611,49 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
             ),
             const SizedBox(height: 12),
           ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Exchange'.tr, style: const TextStyle(fontFamily: 'medium')),
+            value: value.exchangeable,
+            activeColor: ThemeProvider.golden,
+            onChanged: (v) => value.setExchangeable(v),
+          ),
+          if (value.exchangeable) ...[
+            TextField(
+              controller: value.exchangeDaysTextEditor,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Exchange days'.tr,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onChanged: (_) => value.update(),
+            ),
+            const SizedBox(height: 12),
+          ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Replacement'.tr,
+                style: const TextStyle(fontFamily: 'medium')),
+            value: value.replaceable,
+            activeColor: ThemeProvider.golden,
+            onChanged: (v) => value.setReplaceable(v),
+          ),
+          if (value.replaceable) ...[
+            TextField(
+              controller: value.replacementDaysTextEditor,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Replacement days'.tr,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onChanged: (_) => value.update(),
+            ),
+            const SizedBox(height: 12),
+          ],
           Text(
             'Accepted payment methods'.tr,
             style: const TextStyle(fontFamily: 'medium', fontSize: 14),
@@ -736,8 +762,8 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
 
   Widget _buildGalleryItem(
       CreateProductsController value, int index, BuildContext context) {
-    final hasImage =
-        index < value.gallery.length && value.gallery[index].trim().isNotEmpty;
+    final hasImage = index < value.gallery.length &&
+        AppImage.isValidPath(value.gallery[index]);
     return AspectRatio(
       aspectRatio: 1,
       child: GestureDetector(
@@ -1189,6 +1215,7 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
     required String label,
     required String hint,
     Widget? prefixIcon,
+    String? suffixText,
     TextInputType keyboardType = TextInputType.text,
     bool enabled = true,
     Color? fillColor,
@@ -1216,6 +1243,12 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
             hintText: hint,
             hintStyle: TextStyle(fontFamily: 'regular', color: Colors.grey[400], fontSize: 14),
             prefixIcon: prefixIcon,
+            suffixText: suffixText,
+            suffixStyle: const TextStyle(
+              fontFamily: 'semibold',
+              fontSize: 16,
+              color: ThemeProvider.appColor,
+            ),
             filled: true,
             fillColor: fillColor ?? Colors.white,
             contentPadding:

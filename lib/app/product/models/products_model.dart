@@ -41,6 +41,10 @@ class ProductsModel {
   String? measurement;
   int? returnable;
   int? returnDays;
+  int? exchangeable;
+  int? exchangeDays;
+  int? replaceable;
+  int? replacementDays;
   int? acceptCod;
   int? acceptOnline;
   List<String> paymentMethods = [];
@@ -98,11 +102,29 @@ class ProductsModel {
         imagesList = imagesList ?? [],
         variants = variants ?? [];
 
+  static int _flag(dynamic value) {
+    if (value == true || value == 1 || value == '1') return 1;
+    return int.tryParse('${value ?? 0}') ?? 0;
+  }
+
+  static String? _cleanImage(dynamic value) {
+    final text = value?.toString().trim() ?? '';
+    final lower = text.toLowerCase();
+    if (text.isEmpty ||
+        lower == 'null' ||
+        lower == 'na' ||
+        lower == 'n/a' ||
+        lower == 'undefined') {
+      return null;
+    }
+    return text;
+  }
+
   ProductsModel.fromJson(Map<String, dynamic> json) {
     id = int.tryParse('${json['id'] ?? ''}');
     freelacerId = int.tryParse(
         '${json['freelacer_id'] ?? json['freelancer_id'] ?? ''}');
-    cover = json['cover']?.toString();
+    cover = _cleanImage(json['cover']);
     name = json['name']?.toString();
     images = json['images'] is List
         ? json['images'].join(',')
@@ -191,6 +213,32 @@ class ProductsModel {
     returnDays = int.tryParse(
             '${json['return_days'] ?? json['return_period'] ?? 0}') ??
         0;
+    exchangeable = _flag(json['exchangeable'] ??
+        json['exchange'] ??
+        json['allow_exchange']);
+    exchangeDays = int.tryParse('${json['exchange_days'] ?? 0}') ?? 0;
+    replaceable = _flag(json['replaceable'] ??
+        json['replacement'] ??
+        json['allow_replacement']);
+    replacementDays = int.tryParse('${json['replacement_days'] ?? 0}') ?? 0;
+    if (json['after_sale_options'] is List) {
+      for (final row in json['after_sale_options']) {
+        if (row is! Map) continue;
+        final code = '${row['code'] ?? ''}'.toLowerCase();
+        final enabled = _flag(row['enabled']);
+        final days = int.tryParse('${row['days'] ?? 0}') ?? 0;
+        if (code == 'return') {
+          returnable = enabled;
+          returnDays = days;
+        } else if (code == 'exchange') {
+          exchangeable = enabled;
+          exchangeDays = days;
+        } else if (code == 'replacement') {
+          replaceable = enabled;
+          replacementDays = days;
+        }
+      }
+    }
     acceptCod = int.tryParse('${json['accept_cod'] ?? 0}') ?? 0;
     acceptOnline = int.tryParse('${json['accept_online'] ?? 0}') ?? 0;
     paymentMethods = [];
@@ -299,7 +347,7 @@ class ProductGalleryItem {
     return ProductGalleryItem(
       view: json['view']?.toString(),
       label: json['label']?.toString(),
-      url: (json['url'] ?? json['image_name'])?.toString(),
+      url: ProductsModel._cleanImage(json['url'] ?? json['image_name']),
     );
   }
 

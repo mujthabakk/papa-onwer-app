@@ -231,6 +231,16 @@ class HistoryController extends GetxController
   List<ProductSalonModel> _productSalonListOld = <ProductSalonModel>[];
   List<ProductSalonModel> get productSalonListOld => _productSalonListOld;
 
+  List<ProductSalonModel> _comboOrders = <ProductSalonModel>[];
+  List<ProductSalonModel> get comboOrders => _comboOrders;
+
+  int? _apiNewCount;
+  int? _apiPastCount;
+  int? _apiComboCount;
+  int get newOrderCount => _apiNewCount ?? _productSalonList.length;
+  int get pastOrderCount => _apiPastCount ?? _productSalonListOld.length;
+  int get comboOrderCount => _apiComboCount ?? _comboOrders.length;
+
   // Filter properties
   int _selectedNewOrdersFilter = -1; // -1 means "All"
   int _selectedPastOrdersFilter = -1; // -1 means "All"
@@ -403,7 +413,7 @@ class HistoryController extends GetxController
     super.onInit();
     currencySide = parser.getCurrencySide();
     currencySymbol = parser.getCurrencySymbol();
-    tabController = TabController(length: 2, vsync: this);
+    tabController = TabController(length: 3, vsync: this);
     getList();
   }
 
@@ -461,22 +471,71 @@ class HistoryController extends GetxController
     return order.status == 0;
   }
 
-  void _applyOrders(Map<String, dynamic> myMap) {
-    _productSalonList = [];
-    _productSalonListOld = [];
-    for (final data in _extractOrderRows(myMap)) {
+  List<ProductSalonModel> _parseRows(dynamic raw) {
+    if (raw is! List) return [];
+    final rows = <ProductSalonModel>[];
+    for (final data in raw) {
       if (data is! Map) continue;
       try {
-        final productSalon =
-            ProductSalonModel.fromJson(Map<String, dynamic>.from(data));
-        if (_isNewOrder(productSalon)) {
-          _productSalonList.add(productSalon);
-        } else {
-          _productSalonListOld.add(productSalon);
-        }
+        rows.add(ProductSalonModel.fromJson(Map<String, dynamic>.from(data)));
       } catch (e) {
         debugPrint('skip order row: $e');
       }
+    }
+    return rows;
+  }
+
+  void _readCounts(Map<String, dynamic> myMap) {
+    final counts = myMap['counts'];
+    if (counts is! Map) return;
+    _apiNewCount = int.tryParse('${counts['new_orders'] ?? ''}');
+    _apiPastCount = int.tryParse('${counts['past_orders'] ?? ''}');
+    _apiComboCount = int.tryParse('${counts['combo_orders'] ?? ''}');
+  }
+
+  void _applyOrders(Map<String, dynamic> myMap) {
+    final newRows = myMap['new_orders'];
+    final pastRows = myMap['past_orders'];
+    final hasSplit = (newRows is List && newRows.isNotEmpty) ||
+        (pastRows is List && pastRows.isNotEmpty);
+    if (hasSplit) {
+      _productSalonList = _parseRows(newRows);
+      _productSalonListOld = _parseRows(pastRows);
+    } else {
+      _productSalonList = [];
+      _productSalonListOld = [];
+      for (final order in _parseRows(_extractOrderRows(myMap))) {
+        if (_isNewOrder(order)) {
+          _productSalonList.add(order);
+        } else {
+          _productSalonListOld.add(order);
+        }
+      }
+    }
+    if (myMap['combo_orders'] is List) {
+      _comboOrders = _parseRows(myMap['combo_orders']);
+    }
+    _readCounts(myMap);
+  }
+
+  void _applyComboOrders(Map<String, dynamic> myMap) {
+    final rows = _extractOrderRows(myMap);
+    if (rows.isNotEmpty) {
+      _comboOrders = _parseRows(rows);
+    } else if (myMap['combo_orders'] is List) {
+      _comboOrders = _parseRows(myMap['combo_orders']);
+    }
+    _readCounts(myMap);
+  }
+
+  Future<void> _loadComboOrders() async {
+    try {
+      final response = await parser.getComboOrders();
+      if (response.statusCode == 200 && response.body is Map) {
+        _applyComboOrders(Map<String, dynamic>.from(response.body));
+      }
+    } catch (e) {
+      debugPrint('getComboOrders: $e');
     }
   }
 
@@ -488,6 +547,7 @@ class HistoryController extends GetxController
       } else if (response.statusCode != 200) {
         ApiChecker.checkApi(response);
       }
+      await _loadComboOrders();
     } catch (e) {
       debugPrint('getIndividualOrdersList: $e');
     } finally {
@@ -505,6 +565,7 @@ class HistoryController extends GetxController
       } else if (response.statusCode != 200) {
         ApiChecker.checkApi(response);
       }
+      await _loadComboOrders();
     } catch (e) {
       debugPrint('getSalonList: $e');
     } finally {

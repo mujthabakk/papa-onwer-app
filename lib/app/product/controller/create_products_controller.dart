@@ -12,6 +12,7 @@ import 'package:ultimate_salon_owner_flutter/app/product/controller/products_con
 import 'package:ultimate_salon_owner_flutter/app/product/controller/shop_categories_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/controller/shop_subcategories_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/router.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/app_image.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/currency_helper.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
@@ -32,6 +33,12 @@ class CreateProductsController extends GetxController implements GetxService {
   bool returnable = true;
   int returnDays = 7;
   final returnDaysTextEditor = TextEditingController(text: '7');
+  bool exchangeable = false;
+  int exchangeDays = 7;
+  final exchangeDaysTextEditor = TextEditingController(text: '7');
+  bool replaceable = false;
+  int replacementDays = 7;
+  final replacementDaysTextEditor = TextEditingController(text: '7');
   List<Map<String, dynamic>> paymentMethodOptions = [];
   final Set<String> selectedPaymentMethods = {'cod', 'online'};
 
@@ -111,16 +118,16 @@ class CreateProductsController extends GetxController implements GetxService {
     }
   }
 
-  /// PDF: Unit + Amount are required on main product and every variant.
+  /// Unit + Quantity are required on the main product and every variant.
   String? _unitAmountValidationError() {
     if (selectedMeasurementId == null) {
       return 'Please select a Unit.';
     }
     if (measurementValueTextEditor.text.trim().isEmpty) {
-      return 'Please enter Amount (e.g. 100). Not the sell price.';
+      return 'Please enter Quantity. Not the sell price.';
     }
     if (num.tryParse(measurementValueTextEditor.text.trim()) == null) {
-      return 'Amount must be a number (e.g. 100).';
+      return 'Quantity must be a number.';
     }
     for (var i = 0; i < variants.length; i++) {
       final row = variants[i];
@@ -128,16 +135,50 @@ class CreateProductsController extends GetxController implements GetxService {
         return 'Variant ${i + 1}: please select a Unit.';
       }
       if (row.measurementValue.text.trim().isEmpty) {
-        return 'Variant ${i + 1}: please enter Amount.';
+        return 'Variant ${i + 1}: please enter Quantity.';
       }
       if (num.tryParse(row.measurementValue.text.trim()) == null) {
-        return 'Variant ${i + 1}: Amount must be a number.';
+        return 'Variant ${i + 1}: Quantity must be a number.';
       }
       if (row.sellPrice.text.trim().isEmpty) {
         return 'Variant ${i + 1}: please enter Sell Price.';
       }
     }
     return null;
+  }
+
+  int _quantityFrom(String raw) => int.tryParse(raw.trim()) ?? 0;
+
+  /// Coupon discount is a percent (10 = 10% off), not a rupee amount.
+  num _discountPercent(String raw, num original, num sell) {
+    final typed = num.tryParse(raw.trim());
+    if (typed != null) {
+      if (typed < 0) return 0;
+      if (typed > 100) return 100;
+      return typed;
+    }
+    if (original > 0 && sell >= 0 && sell <= original) {
+      return ((original - sell) / original) * 100;
+    }
+    return 0;
+  }
+
+  static String _formatNumber(double value) {
+    final rounded = CurrencyHelper.round2(value);
+    if (rounded == rounded.roundToDouble()) return rounded.toInt().toString();
+    return rounded.toStringAsFixed(2);
+  }
+
+  static String _percentLabel({num? original, num? sell, num? stored}) {
+    final o = original?.toDouble() ?? 0;
+    final s = sell?.toDouble() ?? 0;
+    if (o > 0 && s >= 0 && s <= o && (o - s) > 0.001) {
+      return _formatNumber(((o - s) / o) * 100);
+    }
+    final d = stored?.toDouble() ?? 0;
+    if (d > 100 && o > 0 && d < o) return _formatNumber((d / o) * 100);
+    if (d < 0) return '0';
+    return _formatNumber(d > 100 ? 100 : d);
   }
 
   Map<String, dynamic> _mainUnitFields() {
@@ -228,16 +269,52 @@ class CreateProductsController extends GetxController implements GetxService {
     update();
   }
 
+  void setExchangeable(bool value) {
+    exchangeable = value;
+    if (value && (int.tryParse(exchangeDaysTextEditor.text.trim()) ?? 0) <= 0) {
+      exchangeDaysTextEditor.text = '7';
+      exchangeDays = 7;
+    }
+    update();
+  }
+
+  void setReplaceable(bool value) {
+    replaceable = value;
+    if (value &&
+        (int.tryParse(replacementDaysTextEditor.text.trim()) ?? 0) <= 0) {
+      replacementDaysTextEditor.text = '7';
+      replacementDays = 7;
+    }
+    update();
+  }
+
+  int _daysOrZero(bool enabled, TextEditingController editor, int current) {
+    if (!enabled) return 0;
+    final days = int.tryParse(editor.text.trim()) ?? current;
+    return days > 0 ? days : 7;
+  }
+
   Map<String, dynamic> _returnPaymentFields() {
-    final days = int.tryParse(returnDaysTextEditor.text.trim()) ?? returnDays;
-    returnDays = days;
+    returnDays = _daysOrZero(returnable, returnDaysTextEditor, returnDays);
+    exchangeDays =
+        _daysOrZero(exchangeable, exchangeDaysTextEditor, exchangeDays);
+    replacementDays = _daysOrZero(
+        replaceable, replacementDaysTextEditor, replacementDays);
     final methods = selectedPaymentMethods.toList();
     return {
       'returnable': returnable ? 1 : 0,
       'return_option': returnable ? 1 : 0,
       'is_returnable': returnable ? 1 : 0,
-      'return_days': returnable ? days : 0,
-      'return_period': returnable ? days : 0,
+      'return_days': returnable ? returnDays : 0,
+      'return_period': returnable ? returnDays : 0,
+      'exchangeable': exchangeable ? 1 : 0,
+      'exchange': exchangeable ? 1 : 0,
+      'allow_exchange': exchangeable ? 1 : 0,
+      'exchange_days': exchangeable ? exchangeDays : 0,
+      'replaceable': replaceable ? 1 : 0,
+      'replacement': replaceable ? 1 : 0,
+      'allow_replacement': replaceable ? 1 : 0,
+      'replacement_days': replaceable ? replacementDays : 0,
       'payment_methods': methods,
       'accept_cod': methods.contains('cod') ? 1 : 0,
       'accept_online': methods.contains('online') ? 1 : 0,
@@ -328,7 +405,7 @@ class CreateProductsController extends GetxController implements GetxService {
       var data = myMap['data'];
       ProductsModel productData = ProductsModel.fromJson(data);
       _productsInfo = productData;
-      cover = _productsInfo.cover.toString();
+      cover = _productsInfo.cover ?? '';
       stockQtyTextEditor.text =
           (_productsInfo.stockQty ?? _productsInfo.inStock ?? 0).toString();
       productNameTextEditor.text = _productsInfo.name.toString();
@@ -337,10 +414,18 @@ class CreateProductsController extends GetxController implements GetxService {
       productsPriceTextEditor.text = _productsInfo.originalPrice.toString();
       sellPriceTextEditor.text = _productsInfo.sellPrice.toString();
       hsnCodeTextEditor.text = _productsInfo.hsnCode.toString();
-      discountTextEditor.text = _productsInfo.discount.toString();
+      discountTextEditor.text = _percentLabel(
+        original: _productsInfo.originalPrice,
+        sell: _productsInfo.sellPrice,
+        stored: _productsInfo.discount,
+      );
       colorTextEditor.text = _productsInfo.color ?? '';
       selectedMeasurementId = _productsInfo.measurementId;
-      measurementValueTextEditor.text = _productsInfo.measurementValue ?? '';
+      final savedQty = _productsInfo.stockQty ?? _productsInfo.inStock ?? 0;
+      measurementValueTextEditor.text = savedQty > 0
+          ? savedQty.toString()
+          : (_productsInfo.measurementValue ?? '');
+      stockQtyTextEditor.text = measurementValueTextEditor.text;
       inHome = productInfo.inHome == 1 ? true : false;
       inSingle = productInfo.isSingle == 1 ? true : false;
       inGrams = productInfo.haveGram == 1 ? true : false;
@@ -361,6 +446,16 @@ class CreateProductsController extends GetxController implements GetxService {
       returnDays = _productsInfo.returnDays ?? (returnable ? 7 : 0);
       returnDaysTextEditor.text =
           returnable ? (returnDays > 0 ? '$returnDays' : '7') : '0';
+      exchangeable = (_productsInfo.exchangeable ?? 0) == 1;
+      exchangeDays = _productsInfo.exchangeDays ?? (exchangeable ? 7 : 0);
+      exchangeDaysTextEditor.text =
+          exchangeable ? (exchangeDays > 0 ? '$exchangeDays' : '7') : '0';
+      replaceable = (_productsInfo.replaceable ?? 0) == 1;
+      replacementDays =
+          _productsInfo.replacementDays ?? (replaceable ? 7 : 0);
+      replacementDaysTextEditor.text = replaceable
+          ? (replacementDays > 0 ? '$replacementDays' : '7')
+          : '0';
       selectedPaymentMethods
         ..clear()
         ..addAll(_productsInfo.paymentMethods);
@@ -421,7 +516,9 @@ class CreateProductsController extends GetxController implements GetxService {
           int index = 0;
           for (final element in images) {
             if (index >= gallery.length) break;
-            gallery[index] = element.toString();
+            final url = element.toString();
+            if (!AppImage.isValidPath(url)) continue;
+            gallery[index] = url;
             index++;
           }
         }
@@ -541,12 +638,12 @@ class CreateProductsController extends GetxController implements GetxService {
 
     final variantRows = _variantPayload();
     final galleryRows = _galleryPayload();
-    final stockQty = int.tryParse(stockQtyTextEditor.text.trim()) ?? 0;
+    final stockQty = _quantityFrom(measurementValueTextEditor.text);
     final originalPrice =
         num.tryParse(productsPriceTextEditor.text.trim()) ?? 0;
     final sellPrice = num.tryParse(sellPriceTextEditor.text.trim()) ?? 0;
-    final discount = num.tryParse(discountTextEditor.text.trim()) ??
-        (originalPrice > sellPrice ? originalPrice - sellPrice : 0);
+    final discount =
+        _discountPercent(discountTextEditor.text, originalPrice, sellPrice);
     var body = {
       "id": selectedProductId,
       "product_id": selectedProductId,
@@ -808,12 +905,12 @@ class CreateProductsController extends GetxController implements GetxService {
     final uid = int.tryParse(parser.getFreelancerId()) ?? parser.getFreelancerId();
     final variantRows = _variantPayload();
     final galleryRows = _galleryPayload();
-    final stockQty = int.tryParse(stockQtyTextEditor.text.trim()) ?? 0;
+    final stockQty = _quantityFrom(measurementValueTextEditor.text);
     final originalPrice =
         num.tryParse(productsPriceTextEditor.text.trim()) ?? 0;
     final sellPrice = num.tryParse(sellPriceTextEditor.text.trim()) ?? 0;
-    final discount = num.tryParse(discountTextEditor.text.trim()) ??
-        (originalPrice > sellPrice ? originalPrice - sellPrice : 0);
+    final discount =
+        _discountPercent(discountTextEditor.text, originalPrice, sellPrice);
     var body = {
       "product_id": uid,
       "product_user_id": uid,
@@ -932,7 +1029,7 @@ class CreateProductsController extends GetxController implements GetxService {
     update();
   }
 
-  /// PDF: discount is a flat amount (e.g. 5000), not a percent.
+  /// Coupon discount is a percent off the original price.
   void onRealPrice(var input) {
     _syncSellFromOriginalAndDiscount();
   }
@@ -945,29 +1042,49 @@ class CreateProductsController extends GetxController implements GetxService {
     final original = double.tryParse(productsPriceTextEditor.text) ?? 0.0;
     final sell = double.tryParse(sellPriceTextEditor.text) ?? 0.0;
     if (original > 0 && sell >= 0 && original >= sell) {
-      final flat = original - sell;
       discountTextEditor.text =
-          flat % 1 == 0 ? flat.toInt().toString() : flat.toStringAsFixed(2);
+          _formatNumber(((original - sell) / original) * 100);
     }
     update();
   }
 
   void _syncSellFromOriginalAndDiscount() {
     final original = double.tryParse(productsPriceTextEditor.text) ?? 0.0;
-    final discount = double.tryParse(discountTextEditor.text) ?? 0.0;
+    final percent =
+        (double.tryParse(discountTextEditor.text) ?? 0.0).clamp(0, 100);
     if (productsPriceTextEditor.text.trim().isEmpty) {
       sellPriceTextEditor.text = '';
       update();
       return;
     }
-    final sell = (original - discount).clamp(0, original);
-    sellPriceTextEditor.text =
-        sell % 1 == 0 ? sell.toInt().toString() : sell.toStringAsFixed(2);
+    final sell = CurrencyHelper.discountedPrice(original, percent.toDouble());
+    sellPriceTextEditor.text = _formatNumber(sell);
+    update();
+  }
+
+  void onVariantOriginalOrDiscount(ProductVariantForm row) {
+    final original = double.tryParse(row.originalPrice.text) ?? 0.0;
+    final percent = (double.tryParse(row.discount.text) ?? 0.0).clamp(0, 100);
+    if (row.originalPrice.text.trim().isEmpty) {
+      row.sellPrice.text = '';
+    } else {
+      row.sellPrice.text = _formatNumber(
+        CurrencyHelper.discountedPrice(original, percent.toDouble()),
+      );
+    }
+    update();
+  }
+
+  void onVariantSellChanged(ProductVariantForm row) {
+    final original = double.tryParse(row.originalPrice.text) ?? 0.0;
+    final sell = double.tryParse(row.sellPrice.text) ?? 0.0;
+    if (original > 0 && sell >= 0 && sell <= original) {
+      row.discount.text = _formatNumber(((original - sell) / original) * 100);
+    }
     update();
   }
 
   void percentage(double percent, double total) {
-    // Kept for compatibility; Create Product uses flat discount instead.
     sellPriceTextEditor.text =
         CurrencyHelper.discountedPrice(total, percent).toStringAsFixed(2);
     update();
@@ -1244,10 +1361,17 @@ class ProductVariantForm {
     form.color.text = item.color ?? '';
     form.originalPrice.text = item.originalPrice?.toString() ?? '';
     form.sellPrice.text = item.sellPrice?.toString() ?? '';
-    form.discount.text = item.discount?.toString() ?? '';
-    form.inStock.text = item.inStock?.toString() ?? '';
+    form.discount.text = CreateProductsController._percentLabel(
+      original: item.originalPrice,
+      sell: item.sellPrice,
+      stored: item.discount,
+    );
+    final qty = item.inStock;
+    form.measurementValue.text = (qty != null && qty > 0)
+        ? qty.toString()
+        : (item.measurementValue ?? '');
+    form.inStock.text = form.measurementValue.text;
     form.measurementId = item.measurementId;
-    form.measurementValue.text = item.measurementValue ?? '';
     form.picture = item.cover ?? '';
     for (final galleryItem in item.galleryItems) {
       final view = (galleryItem.view ?? '').toLowerCase();
@@ -1274,11 +1398,14 @@ class ProductVariantForm {
         'url': url,
       });
     }
-    final stock = int.tryParse(inStock.text.trim());
+    final stock = int.tryParse(measurementValue.text.trim()) ??
+        int.tryParse(inStock.text.trim());
     final original = num.tryParse(originalPrice.text.trim());
     final sell = num.tryParse(sellPrice.text.trim()) ?? 0;
-    final off = num.tryParse(discount.text.trim()) ??
-        (original != null && original > sell ? original - sell : null);
+    final percent = num.tryParse(discount.text.trim());
+    final off = percent == null
+        ? null
+        : (percent < 0 ? 0 : (percent > 100 ? 100 : percent));
     return {
       if (id != null) 'id': id,
       'name': name.text.trim(),

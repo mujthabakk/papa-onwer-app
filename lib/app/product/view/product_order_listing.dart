@@ -750,46 +750,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
           labelStyle: const TextStyle(
             fontFamily: 'semibold',
             fontWeight: FontWeight.w600,
-            fontSize: 16,
+            fontSize: 13,
           ),
           unselectedLabelStyle: const TextStyle(
             fontFamily: 'regular',
             fontWeight: FontWeight.w400,
-            fontSize: 16,
+            fontSize: 13,
           ),
           tabs: [
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text('New Orders'.tr),
-                  ),
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text('Past Orders'.tr),
-                  ),
-                ],
-              ),
-            ),
+            Tab(text: '${'New'.tr} (${value.newOrderCount})'),
+            Tab(text: '${'Past'.tr} (${value.pastOrderCount})'),
+            Tab(text: '${'Combo'.tr} (${value.comboOrderCount})'),
           ],
         ),
       ),
@@ -852,6 +823,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
           home: home,
           isNewOrders: false,
           emptyMessage: 'No Past Orders Found!'.tr,
+        ),
+        _buildOrdersTab(
+          value: value,
+          home: home,
+          isNewOrders: false,
+          isCombo: true,
+          emptyMessage: 'No Combo Orders Found!'.tr,
         ),
       ],
     );
@@ -985,26 +963,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
     required HistoryController value,
     required AppointmentController home,
     required bool isNewOrders,
+    bool isCombo = false,
     required String emptyMessage,
   }) {
-    // Get filtered orders
-    final filteredOrders = isNewOrders
-        ? value.getFilteredNewOrders()
-        : value.getFilteredPastOrders();
+    final filteredOrders = isCombo
+        ? value.comboOrders
+        : isNewOrders
+            ? value.getFilteredNewOrders()
+            : value.getFilteredPastOrders();
 
     return Column(
       children: [
         _buildAdSlider(home),
-        // Status Filter Chips
-        _buildStatusFilterChips(value, isNewOrders),
+        if (!isCombo) _buildStatusFilterChips(value, isNewOrders),
 
         // Content
         Expanded(
           child: filteredOrders.isEmpty
               ? _buildEmptyState(
-                  (isNewOrders
-                              ? value.productSalonList
-                              : value.productSalonListOld)
+                  (isCombo
+                              ? value.comboOrders
+                              : isNewOrders
+                                  ? value.productSalonList
+                                  : value.productSalonListOld)
                           .isEmpty
                       ? emptyMessage
                       : 'No orders found for the selected filter',
@@ -1150,7 +1131,35 @@ class _HistoryScreenState extends State<HistoryScreen> {
               _buildCustomerAvatar(order),
               const SizedBox(width: 12),
               Expanded(child: _buildCustomerInfo(order)),
-              _buildStatusChip(value, order.status),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (order.showCombo == true) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: ThemeProvider.appColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${'Combo'.tr} · ${order.comboCount}',
+                        style: const TextStyle(
+                          fontFamily: 'semibold',
+                          color: Colors.white,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                  _buildStatusChip(
+                    value,
+                    (order.status as int?) ?? 0,
+                    label: order.statusLabel?.toString(),
+                  ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1180,7 +1189,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: AppNetImage(
-          path: order.userInfo!.cover,
+          path: order.userInfo?.cover?.toString() ?? '',
           fit: BoxFit.cover,
           placeholder: Container(
             color: Colors.grey[100],
@@ -1200,7 +1209,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${order.userInfo!.firstName} ${order.userInfo!.lastName}',
+          _customerName(order),
           style: const TextStyle(
             fontFamily: 'semibold',
             fontWeight: FontWeight.w600,
@@ -1211,7 +1220,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          '${order.address!.address} ${order.address!.landmark}',
+          _customerAddress(order),
           style: TextStyle(
             fontFamily: 'regular',
             color: Colors.grey[600],
@@ -1234,8 +1243,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildStatusChip(HistoryController value, int status) {
-    final statusName = value.statusName[status] ?? 'Unknown';
+  String _customerName(dynamic order) {
+    final user = order.userInfo;
+    final name = '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim();
+    if (name.isNotEmpty) return name;
+    final customer = order.customer?.toString() ?? '';
+    return customer.isEmpty ? 'Customer'.tr : customer;
+  }
+
+  String _customerAddress(dynamic order) {
+    final address = order.address;
+    if (address == null) return '';
+    return '${address.address ?? ''} ${address.landmark ?? ''}'.trim();
+  }
+
+  Widget _buildStatusChip(HistoryController value, int status, {String? label}) {
+    final statusName = (label != null && label.trim().isNotEmpty)
+        ? label
+        : (status >= 0 && status < value.statusName.length
+            ? value.statusName[status]
+            : 'Unknown');
     final statusColor = _getStatusColor(status);
 
     return Container(
@@ -1262,9 +1289,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Order Items',
-            style: TextStyle(
+          Text(
+            order.showCombo == true
+                ? '${'Items'.tr} (${order.comboCount})'
+                : 'Order Items'.tr,
+            style: const TextStyle(
               fontFamily: 'semibold',
               fontWeight: FontWeight.w600,
               fontSize: 16,
@@ -1272,9 +1301,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          ...order.orders!
-              .map<Widget>((item) => _buildOrderItem(value, item))
-              .toList(),
+          if ((order.orders as List?) == null || (order.orders as List).isEmpty)
+            Text(
+              'No items'.tr,
+              style: TextStyle(fontFamily: 'regular', color: Colors.grey[600]),
+            )
+          else
+            ...(order.orders as List)
+                .map<Widget>((item) => _buildOrderItem(value, item)),
         ],
       ),
     );

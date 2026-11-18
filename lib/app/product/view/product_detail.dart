@@ -123,7 +123,7 @@ class ProductDetailScreen extends StatelessWidget {
                               .isNotEmpty) ...[
                             const SizedBox(height: 4),
                             Text(
-                                '${'Color'.tr}: ${value.selectedVariant?.color ?? value.product.color}'),
+                                '${'Colour'.tr}: ${value.selectedVariant?.color ?? value.product.color}'),
                           ],
                           if ((value.selectedVariant?.measurement ??
                                   value.product.measurement ??
@@ -254,7 +254,7 @@ class ProductDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _detailRow('Name'.tr, row.name ?? '-'),
-          _detailRow('Color'.tr, row.color ?? '-'),
+          _detailRow('Colour'.tr, row.color ?? '-'),
           _detailRow(
               'Unit'.tr,
               row.measurement ??

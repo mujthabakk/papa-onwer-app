@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class ProductsListModel {
   int? id;
   int? freelacerId;
@@ -68,6 +70,25 @@ class ProductsListModel {
     this.extraField,
     this.quantity = 0,
   });
+
+  /// Order line from items[] / combo_items[]. Missing catalog fields stay empty.
+  factory ProductsListModel.fromOrderLine(Map<String, dynamic> json) {
+    int asInt(dynamic value) => int.tryParse('${value ?? 0}') ?? 0;
+    double asDouble(dynamic value) => double.tryParse('${value ?? 0}') ?? 0;
+    final sell = asDouble(json['sell_price'] ?? json['price'] ?? json['amount']);
+    return ProductsListModel(
+      id: asInt(json['id'] ?? json['product_id']),
+      freelacerId: asInt(json['freelacer_id'] ?? json['freelancer_id']),
+      cover: json['cover']?.toString(),
+      name: (json['name'] ?? json['product_name'] ?? 'Product').toString(),
+      originalPrice: asDouble(
+          json['original_price'] ?? json['original'] ?? json['mrp'] ?? sell),
+      sellPrice: sell,
+      discount: asDouble(json['discount']),
+      quantity: asInt(json['quantity'] ?? json['qty'] ?? 1),
+      inStock: asInt(json['in_stock'] ?? json['stock'] ?? json['stock_qty']),
+    );
+  }
 
   ProductsListModel.fromJson(Map<String, dynamic> json) {
     id = int.parse(json['id'].toString());
@@ -148,4 +169,28 @@ class ProductsListModel {
     data['quantity'] = quantity;
     return data;
   }
+}
+
+/// Prefer items / combo_items. Decode the orders string only as a fallback.
+List<ProductsListModel> parseProductOrderLines(Map<String, dynamic> json) {
+  dynamic raw = json['items'];
+  if (raw is! List || raw.isEmpty) raw = json['combo_items'];
+  if (raw is! List || raw.isEmpty) raw = json['orders'];
+  if (raw is String) {
+    if (raw.isEmpty || raw == 'NA') return [];
+    try {
+      raw = jsonDecode(raw);
+    } catch (_) {
+      return [];
+    }
+  }
+  if (raw is! List) return [];
+  final rows = <ProductsListModel>[];
+  for (final element in raw) {
+    if (element is Map) {
+      rows.add(
+          ProductsListModel.fromOrderLine(Map<String, dynamic>.from(element)));
+    }
+  }
+  return rows;
 }

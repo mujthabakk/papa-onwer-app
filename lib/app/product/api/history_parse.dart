@@ -49,6 +49,26 @@ class HistoryParser {
         AppConstants.getFreelancerProductOrders, body, token);
   }
 
+  /// PDF: combo tab. JWT is enough; id is optional.
+  Future<Response> getComboOrders() async {
+    final body = <String, dynamic>{'combo': 1, 'order_type': 'combo'};
+    final uidVal = int.tryParse(uid);
+    if (uidVal != null) {
+      body['id'] = uidVal;
+      body['uid'] = uidVal;
+    }
+    var response = await apiService.postPrivate(
+        AppConstants.getComboProductOrders, body, token);
+    if (response.statusCode == 200) return response;
+    response = await apiService.postPrivate(
+        AppConstants.getComboProductOrderList, body, token);
+    if (response.statusCode == 200) return response;
+    final alias = (getType() == 'salon' || isProductUser())
+        ? AppConstants.getComboSalonOrders
+        : AppConstants.getComboFreelancerOrders;
+    return apiService.postPrivate(alias, body, token);
+  }
+
   bool getPremium() {
     return sharedPreferencesManager.getBool('premium');
   }

@@ -36,6 +36,10 @@ class ProductSalonModel {
   String? customer;
   String? item;
   String? deliveryType;
+  int isCombo = 0;
+  int comboCount = 0;
+  String? orderType;
+  String? statusLabel;
   SalonInfo? salonInfo;
   FreelancerInfo? freelancerInfo;
   UserModel? userInfo;
@@ -68,7 +72,11 @@ class ProductSalonModel {
       this.type,
       this.salonInfo,
       this.freelancerInfo,
-      this.userInfo});
+      this.userInfo,
+      this.isCombo = 0,
+      this.comboCount = 0,
+      this.orderType,
+      this.statusLabel});
 
   static int _int(dynamic value) => int.tryParse('${value ?? 0}') ?? 0;
   static double _double(dynamic value) =>
@@ -87,27 +95,14 @@ class ProductSalonModel {
     customer = json['customer']?.toString();
     item = json['item']?.toString();
     deliveryType = json['delivery_type']?.toString();
-    if (json.containsKey('orders') &&
-        json['orders'] != null &&
-        json['orders'] != 'NA' &&
-        json['orders'] != '') {
-      try {
-        orders = <ProductsListModel>[];
-        var order = json['orders'] is String
-            ? jsonDecode(json['orders'])
-            : json['orders'];
-        if (order is List) {
-          for (final element in order) {
-            if (element is Map) {
-              orders!.add(ProductsListModel.fromJson(
-                  Map<String, dynamic>.from(element)));
-            }
-          }
-        }
-      } catch (_) {
-        orders = [];
-      }
-    }
+    orders = parseProductOrderLines(json);
+    orderType = json['order_type']?.toString();
+    statusLabel = json['status_label']?.toString();
+    isCombo = _int(json['is_combo']);
+    comboCount = _int(json['combo_count']);
+    _readComboExtra(json['extra']);
+    if (comboCount <= 0) comboCount = orders?.length ?? 0;
+    if (comboCount >= 2 || orderType == 'combo') isCombo = 1;
     notes = json['notes']?.toString();
     try {
       if (json['address'] is Map) {
@@ -157,9 +152,29 @@ class ProductSalonModel {
     }
 
     if (json.containsKey('userInfo')) {
-      userInfo = json['userInfo'] != null
-          ? UserModel.fromJson(json['userInfo'])
+      userInfo = json['userInfo'] is Map
+          ? UserModel.fromJson(Map<String, dynamic>.from(json['userInfo']))
           : null;
+    }
+  }
+
+  bool get showCombo => isCombo == 1 || orderType == 'combo' || comboCount >= 2;
+
+  void _readComboExtra(dynamic extra) {
+    dynamic parsed = extra;
+    if (extra is String && extra.isNotEmpty && extra != 'NA') {
+      try {
+        parsed = jsonDecode(extra);
+      } catch (_) {
+        parsed = null;
+      }
+    }
+    if (parsed is! Map) return;
+    if (_int(parsed['is_combo']) == 1) isCombo = 1;
+    final extraType = parsed['order_type']?.toString();
+    if (extraType == 'combo') {
+      isCombo = 1;
+      orderType = 'combo';
     }
   }
 
@@ -258,10 +273,10 @@ class UserModel {
   UserModel({this.id, this.firstName, this.lastName, this.cover});
 
   UserModel.fromJson(Map<String, dynamic> json) {
-    id = int.parse(json['id'].toString());
-    firstName = json['first_name'];
-    lastName = json['last_name'];
-    cover = json['cover'];
+    id = int.tryParse('${json['id'] ?? 0}') ?? 0;
+    firstName = (json['first_name'] ?? json['name'] ?? '').toString();
+    lastName = json['last_name']?.toString();
+    cover = json['cover']?.toString();
   }
 
   Map<String, dynamic> toJson() {

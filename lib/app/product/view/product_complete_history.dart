@@ -117,7 +117,7 @@ class ProductCompleteHistoryScreen extends StatelessWidget {
           if ((row.deliveryDate ?? row.deliveryAt ?? '').isNotEmpty)
             Text('${'Delivery at'.tr}: ${row.deliveryDate ?? row.deliveryAt}'),
           if ((row.color ?? '').isNotEmpty)
-            Text('${'Color'.tr}: ${row.color}'),
+            Text('${'Colour'.tr}: ${row.color}'),
           const SizedBox(height: 6),
           Text(
             '${'Qty'.tr} ${row.qty ?? 1}  •  ${value.money(row.amount)}  •  ${'Paid'.tr} ${value.money(row.paidAmount)}',

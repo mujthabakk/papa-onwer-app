@@ -177,6 +177,14 @@ class AppConstants {
   static const String productsUpdateHome = 'api/v1/products/updateHome';
   static const String getFreelancerProductOrders =
       'api/v1/product_order/getFreelancerOrder';
+  static const String getComboProductOrders =
+      'api/v1/product_order/getComboOrders';
+  static const String getComboProductOrderList =
+      'api/v1/combo_product_order/getList';
+  static const String getComboFreelancerOrders =
+      'api/v1/combo_product_order/getFreelancerOrder';
+  static const String getComboSalonOrders =
+      'api/v1/combo_product_order/getSalonOrders';
   static const String createTimeSlot = 'api/v1/timeslots/create';
   static const String getTimeSlotById = 'api/v1/timeslots/getByUid';
   static const String getSlotInfoById = 'api/v1/timeslots/getById';

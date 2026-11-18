@@ -91,26 +91,7 @@ class ProductOrderDetailsModel {
     dateTime = json['date_time']?.toString();
     paidMethod = int.tryParse('${json['paid_method'] ?? 0}') ?? 0;
     orderTo = json['order_to']?.toString();
-    orders = <ProductsListModel>[];
-    final rawOrders = json['orders'];
-    if (rawOrders != null && rawOrders != 'NA' && rawOrders != '') {
-      try {
-        dynamic orderList = rawOrders;
-        if (rawOrders is String) {
-          orderList = jsonDecode(rawOrders);
-        }
-        if (orderList is List) {
-          for (final element in orderList) {
-            if (element is Map) {
-              orders!.add(ProductsListModel.fromJson(
-                  Map<String, dynamic>.from(element)));
-            }
-          }
-        }
-      } catch (_) {
-        orders = <ProductsListModel>[];
-      }
-    }
+    orders = parseProductOrderLines(json);
     notes = json['notes']?.toString();
     address = null;
     final rawAddress = json['address'];
