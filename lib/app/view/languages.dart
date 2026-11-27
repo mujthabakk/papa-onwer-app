@@ -65,7 +65,7 @@ class _LanguagesScreenState extends State<LanguagesScreen> {
             controller.countries.isEmpty;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF8F9FA),
+          backgroundColor: ThemeProvider.backgroundColor,
           appBar: AppBar(
             backgroundColor: ThemeProvider.appColor,
             elevation: 0,

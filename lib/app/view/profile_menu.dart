@@ -254,44 +254,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         title: 'Business Tools'.tr,
                         icon: Icons.business_center_outlined,
                         children: [
-                          _buildMenuItem(
-                            icon: Icons.image_outlined,
-                            title: 'Gallery'.tr,
-                            onTap: () {
-                              if (value.parser.getPremium()) {
-                                value.onGallary();
-                              } else {
-                                value.onPremiumRequired(context);
-                              }
-                            },
-                            requiresPremium: !value.parser.getPremium(),
-                          ),
-/////////////////////////// remove for test version/////////////////////
-                          _buildMenuItem(
-                            icon: Icons.ads_click,
-                            title: 'Publish Ads'.tr,
-                            onTap: () {
-                              if (value.parser.getPremium()) {
-                                value.onAds();
-                              } else {
-                                value.onPremiumRequired(context);
-                              }
-                            },
-                            requiresPremium: !value.parser.getPremium(),
-                          ),
-                          _buildMenuItem(
-                            icon: Icons.edit,
-                            title: 'Manage Ads'.tr,
-                            onTap: () {
-                              if (value.parser.getPremium()) {
-                                value.onManageAds();
-                              } else {
-                                value.onPremiumRequired(context);
-                              }
-                            },
-                            requiresPremium: !value.parser.getPremium(),
-                          ),
-////////////////////////////////////////////////////////////
+                          Obx(() {
+                            final locked = value.showProBadge;
+                            return Column(
+                              children: [
+                                _buildMenuItem(
+                                  icon: Icons.image_outlined,
+                                  title: 'Gallery'.tr,
+                                  onTap: () {
+                                    if (value.canAccessProMenus) {
+                                      value.onGallary();
+                                    } else {
+                                      value.onPremiumRequired(context);
+                                    }
+                                  },
+                                  requiresPremium: locked,
+                                ),
+                                _buildMenuItem(
+                                  icon: Icons.ads_click,
+                                  title: 'Publish Ads'.tr,
+                                  onTap: () {
+                                    if (value.canAccessProMenus) {
+                                      value.onAds();
+                                    } else {
+                                      value.onPremiumRequired(context);
+                                    }
+                                  },
+                                  requiresPremium: locked,
+                                ),
+                                _buildMenuItem(
+                                  icon: Icons.edit,
+                                  title: 'Manage Ads'.tr,
+                                  onTap: () {
+                                    if (value.canAccessProMenus) {
+                                      value.onManageAds();
+                                    } else {
+                                      value.onPremiumRequired(context);
+                                    }
+                                  },
+                                  requiresPremium: locked,
+                                ),
+                              ],
+                            );
+                          }),
 
                           _buildMenuItem(
                             icon: Icons.local_offer_outlined,
@@ -344,6 +349,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               icon: Icons.list_alt,
                               title: 'Products'.tr,
                               onTap: () => value.onProducts(),
+                            ),
+                          if (value.isProductUser)
+                            _buildMenuItem(
+                              icon: Icons.groups_outlined,
+                              title: 'Affiliate Market'.tr,
+                              subtitle: 'Joiners, codes and commission'.tr,
+                              onTap: () => value.onAffiliateMarket(),
                             ),
                           if (!value.isProductUser)
                             _buildMenuItem(

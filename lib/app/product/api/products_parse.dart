@@ -44,12 +44,29 @@ class ProductsParser {
     return apiService.postPrivate(AppConstants.productsAddStock, body, token);
   }
 
-  Future<Response> getProductById(dynamic id) {
+  /// PDF: POST products/getById — includes slab delivery fields for quantity.
+  Future<Response> getProductById(dynamic id, {int quantity = 1}) {
     return apiService.postPrivate(
       AppConstants.getProductById,
-      {'id': id, 'product_id': id},
+      {
+        'id': id,
+        'product_id': id,
+        'quantity': quantity < 1 ? 1 : quantity,
+      },
       token,
     );
+  }
+
+  /// PDF: POST products/cartAmount — single item or multi-line orders.
+  /// Body: `{ "id": 10, "quantity": 1 }` or `{ "orders": [ { "id": 10, "quantity": 2 } ] }`
+  Future<Response> cartAmount(Map<String, dynamic> body) async {
+    Response last = await apiService.postPrivate(
+        AppConstants.productsCartAmount, body, token);
+    if (last.statusCode == 200) return last;
+    last = await apiService.postPrivate(
+        AppConstants.productsGetCartAmount, body, token);
+    if (last.statusCode == 200) return last;
+    return apiService.postPrivate(AppConstants.productCartAmount, body, token);
   }
 
   Future<Response> updateProductStatus(var body) async {

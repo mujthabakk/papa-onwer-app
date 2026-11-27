@@ -22,7 +22,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
       return GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: Scaffold(
-          backgroundColor: Colors.grey[50],
+          backgroundColor: ThemeProvider.backgroundColor,
           appBar: AppBar(
             backgroundColor: ThemeProvider.appColor,
             elevation: 0,

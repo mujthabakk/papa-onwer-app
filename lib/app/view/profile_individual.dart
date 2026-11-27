@@ -100,72 +100,55 @@ class _IndividualProfileScreenState extends State<IndividualProfileScreen> {
                         ),
                       ],
                       flexibleSpace: FlexibleSpaceBar(
-                        background: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                ThemeProvider.appColor,
-                                ThemeProvider.appColor.withOpacity(0.8),
-                              ],
-                            ),
-                          ),
-                          child: Stack(
-                            children: [
-                              // Background Image
-                              SizedBox(
-                                width: double.infinity,
-                                height: double.infinity,
-                                child: AppNetImage(
-                                  path: value.cover.value,
-                                  errorAsset: 'assets/images/notfound.png',
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              // Dark Overlay
-                              Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.black.withOpacity(0.3),
-                                      Colors.black.withOpacity(0.6),
-                                    ],
+                        background: Builder(
+                          builder: (_) {
+                            final coverPath = value.cover.value.trim();
+                            final hasCover = AppImage.isValidPath(coverPath);
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                ColoredBox(color: Colors.grey[900]!),
+                                if (hasCover)
+                                  AppNetImage(
+                                    key: ValueKey(coverPath),
+                                    path: coverPath,
+                                    errorAsset: 'assets/images/placeholder.jpeg',
+                                    fit: BoxFit.cover,
+                                  )
+                                else
+                                  Center(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.add_a_photo_outlined,
+                                            color: Colors.white70, size: 42),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Add cover photo'.tr,
+                                          style: const TextStyle(
+                                            fontFamily: 'regular',
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ),
-                              // Title
-                              // Positioned(
-                              //   bottom: 20,
-                              //   left: 0,
-                              //   right: 0,
-                              //   child: Column(
-                              //     children: [
-                              //       Container(
-                              //         padding: const EdgeInsets.symmetric(
-                              //           horizontal: 20,
-                              //           vertical: 8,
-                              //         ),
-                              //         decoration: BoxDecoration(
-                              //           color: Colors.white.withOpacity(0.9),
-                              //           borderRadius: BorderRadius.circular(20),
-                              //         ),
-                              //         child: const Text(
-                              //           'Individual Profile',
-                              //           style: TextStyle(
-                              //             color: Colors.black87,
-                              //             fontSize: 18,
-                              //             fontWeight: FontWeight.bold,
-                              //           ),
-                              //         ),
-                              //       ),
-                              //     ],
-                              //   ),
-                              // ),
-                            ],
-                          ),
+                                if (hasCover)
+                                  const DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color(0x33000000),
+                                          Color(0x66000000),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -184,12 +167,7 @@ class _IndividualProfileScreenState extends State<IndividualProfileScreen> {
                               children: [
                                 _buildDropdownField(
                                   label: 'Categories'.tr,
-                                  value: value.individualInfo.webCatesData !=
-                                              null &&
-                                          value.individualInfo.webCatesData!
-                                              .isNotEmpty
-                                      ? '${value.individualInfo.webCatesData!.length} categories selected'
-                                      : 'No categories selected',
+                                  value: value.categoriesLabel.tr,
                                   onTap: () => value.onSelectCategories(),
                                   showChevronRight: true,
                                 ),
@@ -238,11 +216,10 @@ class _IndividualProfileScreenState extends State<IndividualProfileScreen> {
                                 const SizedBox(height: 16),
                                 _buildDropdownField(
                                   label: 'City'.tr,
-                                  value: value.individualInfo.cityData!.name
-                                                  .toString() ==
-                                              '' ||
-                                          value.individualInfo.cityData!.name!
-                                              .isEmpty
+                                  value: (value.individualInfo.cityData?.name ??
+                                              '')
+                                          .trim()
+                                          .isEmpty
                                       ? 'Select'.tr
                                       : value.individualInfo.cityData!.name
                                           .toString(),

@@ -7,6 +7,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/models/ad_plan_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/parse/add_services_parse.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/parse/ads_publish_parse.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/services_categories_controller.dart';
@@ -14,6 +15,7 @@ import 'package:ultimate_salon_owner_flutter/app/controller/services_controller.
 import 'package:ultimate_salon_owner_flutter/app/controller/services_names_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/router.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/app_country.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
 
@@ -107,24 +109,75 @@ class AdsPublishController extends GetxController implements GetxService {
   bool linkTextField = false;
   AdsPublishController({required this.parser});
 
-  List<Map<String, dynamic>> get durationPlans {
-    if (isSearchPage) {
-      return const [
-        {'title': 'Home Page Ad 1 Week', 'price': 14.99, 'key': '1'},
-        {'title': 'Home Page Ad 2 Weeks', 'price': 24.99, 'key': '2'},
-        {'title': 'Home Page Ad 4 Weeks', 'price': 44.99, 'key': '4'},
-      ];
+  // Fallback USD prices, used only until the backend returns local prices.
+  static const List<AdPlanModel> _fallbackHomePlans = [
+    AdPlanModel(key: '1', title: 'Home Page Ad 1 Week', days: 7, amount: 14.99, currency: 'USD', currencySymbol: '\$'),
+    AdPlanModel(key: '2', title: 'Home Page Ad 2 Weeks', days: 14, amount: 24.99, currency: 'USD', currencySymbol: '\$'),
+    AdPlanModel(key: '4', title: 'Home Page Ad 4 Weeks', days: 28, amount: 44.99, currency: 'USD', currencySymbol: '\$'),
+  ];
+  static const List<AdPlanModel> _fallbackSearchPlans = [
+    AdPlanModel(key: '1', title: 'Search Page Ad 1 Week', days: 7, amount: 19.99, currency: 'USD', currencySymbol: '\$'),
+    AdPlanModel(key: '2', title: 'Search Page Ad 2 Weeks', days: 14, amount: 29.99, currency: 'USD', currencySymbol: '\$'),
+    AdPlanModel(key: '4', title: 'Search Page Ad 4 Weeks', days: 28, amount: 49.99, currency: 'USD', currencySymbol: '\$'),
+  ];
+
+  List<AdPlanModel> homePlans = _fallbackHomePlans;
+  List<AdPlanModel> searchPlans = _fallbackSearchPlans;
+  String adCurrency = 'USD';
+
+  // Note: isSearchPage == true means the "Home Page" position is selected.
+  List<AdPlanModel> get durationPlans => isSearchPage ? homePlans : searchPlans;
+
+  Future<void> loadAdPlans() async {
+    final country = AppCountry.headerValue(parser.sharedPreferencesManager);
+    homePlans = await _fetchPlans(0, country) ?? _fallbackHomePlans;
+    searchPlans = await _fetchPlans(1, country) ?? _fallbackSearchPlans;
+    update();
+  }
+
+  Future<List<AdPlanModel>?> _fetchPlans(int position, String country) async {
+    final body = {
+      'position': position,
+      if (country.isNotEmpty) 'country': country,
+    };
+    try {
+      debugPrint('[AdPlans] POST ${AppConstants.getAdPlans} params: $body');
+      final response = await parser.getAdPlans(body);
+      debugPrint('[AdPlans] status: ${response.statusCode}');
+      debugPrint('[AdPlans] response: ${response.bodyString}');
+      if (response.statusCode != 200 || response.body is! Map) {
+        debugPrint('[AdPlans] using hard-coded USD fallback (position $position)');
+        return null;
+      }
+      final data = response.body['data'];
+      if (data is! List || data.isEmpty) {
+        debugPrint('[AdPlans] no "data" list in response, using USD fallback');
+        return null;
+      }
+      final plans = data
+          .whereType<Map>()
+          .map((e) => AdPlanModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      debugPrint('[AdPlans] currency from API: '
+          '${plans.map((p) => '${p.currency} ${p.priceLabel}').join(', ')}');
+      return plans;
+    } catch (e) {
+      debugPrint('[AdPlans] failed: $e, using USD fallback');
+      return null;
     }
-    return const [
-      {'title': 'Search Page Ad 1 Week', 'price': 19.99, 'key': '1'},
-      {'title': 'Search Page Ad 2 Weeks', 'price': 29.99, 'key': '2'},
-      {'title': 'Search Page Ad 4 Weeks', 'price': 49.99, 'key': '4'},
-    ];
+  }
+
+  void selectPlan(AdPlanModel plan) {
+    selectedDurationValue = plan.key;
+    adsDays = plan.days;
+    adCurrency = plan.currency;
+    setAdPrice(plan.amount);
   }
 
   @override
   void onInit() {
     super.onInit();
+    loadAdPlans();
     if (Get.arguments[0] == 'edit') {
       action = 'edit';
       serviceId = Get.arguments[1] as int;
@@ -217,8 +270,9 @@ class AdsPublishController extends GetxController implements GetxService {
       barrierDismissible: false,
     );
 
-    adsDays = 0;
-    if (selectedDurationValue == '1') {
+    if (adsDays > 0) {
+      // Days already set from the selected plan.
+    } else if (selectedDurationValue == '1') {
       adsDays = 7;
     } else if (selectedDurationValue == '2') {
       adsDays = 14;
@@ -241,6 +295,7 @@ class AdsPublishController extends GetxController implements GetxService {
       if (cityId != null) "city_id": cityId,
       "position": selectedPagePositionValue! - 1,
       "price": adPrice,
+      "currency": adCurrency,
       "type": adType,
       "click_action": isLinkAd ? 'link' : 'profile',
       "value": isLinkAd ? textControllerLink.text.trim() : uid.toString(),

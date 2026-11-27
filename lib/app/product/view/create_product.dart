@@ -442,6 +442,65 @@ class _CreateProductsScreenState extends State<CreateProductsScreen> {
           keyboardType: TextInputType.number,
           onChanged: (txt) => value.onSellPriceChanged(txt),
         ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 4, bottom: 8),
+          child: Text(
+            'Delivery is calculated from order value slabs at cart/checkout (not a fixed product field).'
+                .tr,
+            style: TextStyle(
+                fontFamily: 'regular', fontSize: 11, color: Colors.grey[600]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Affiliate Market'.tr,
+              style: const TextStyle(fontFamily: 'medium')),
+          subtitle: Text(
+            'Pay a commission when a buyer uses an affiliate code.'.tr,
+            style: TextStyle(
+                fontFamily: 'regular', fontSize: 12, color: Colors.grey[600]),
+          ),
+          value: value.affiliateEnabled,
+          activeColor: ThemeProvider.golden,
+          onChanged: (on) {
+            value.affiliateEnabled = on;
+            value.update();
+          },
+        ),
+        if (value.affiliateEnabled) ...[
+          _buildTextField(
+            controller: value.affiliatePercentTextEditor,
+            label: 'Commission %'.tr,
+            hint: '10',
+            suffixText: '%',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildDropdownField(
+                  title: 'Start date'.tr,
+                  value: value.affiliateStart == null
+                      ? 'Select'.tr
+                      : value.affiliateDateLabel(value.affiliateStart!),
+                  onTap: () => value.pickAffiliateDate(isStart: true),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildDropdownField(
+                  title: 'End date'.tr,
+                  value: value.affiliateEnd == null
+                      ? 'Select'.tr
+                      : value.affiliateDateLabel(value.affiliateEnd!),
+                  onTap: () => value.pickAffiliateDate(isStart: false),
+                ),
+              ),
+            ],
+          ),
+        ],
         if (TaxHelper.isAvailable && value.sellPriceTextEditor.text.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 12.0, left: 4.0),

@@ -26,7 +26,15 @@ class ProfileParser {
   String get token => sharedPreferencesManager.getString('token') ?? '';
 
   bool getPremium() {
-    return PartnerPlanModel.load(sharedPreferencesManager).isActivePremium;
+    return PartnerPlanModel.load(sharedPreferencesManager).canAccessProMenus;
+  }
+
+  bool getProMenusUnlocked() {
+    return PartnerPlanModel.load(sharedPreferencesManager).proMenusUnlocked;
+  }
+
+  bool getShowProBadge() {
+    return PartnerPlanModel.load(sharedPreferencesManager).showProBadge;
   }
 
   Future<Response> getProfileById() async {
@@ -41,6 +49,16 @@ class ProfileParser {
     return apiService.postPrivate(
       AppConstants.profileGetOwnerInfo,
       {'id': int.tryParse(getUID()) ?? getUID()},
+      token,
+    );
+  }
+
+  /// PDF: POST partner/upgrade/getMyStatus — unlock flags for PRO menus.
+  Future<Response> getMyUpgradeStatus() async {
+    final uid = int.tryParse(getUID()) ?? getUID();
+    return apiService.postPrivate(
+      AppConstants.partnerUpgradeGetMyStatus,
+      {'uid': uid, 'id': uid},
       token,
     );
   }

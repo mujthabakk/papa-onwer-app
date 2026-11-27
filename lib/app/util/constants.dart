@@ -32,6 +32,7 @@ class AppConstants {
   static const String listAds = 'api/v1/ads/getAllAdded';
   static const String deleteAds = 'api/v1/ads/destroy';
   static const String updateAds = 'api/v1/ads/update';
+  static const String getAdPlans = 'api/v1/ads/getPlans';
 
   static const String getAllNotification = 'api/v1/notifications/all';
   static const String setNotificationStatus = 'api/v1/notifications/read';
@@ -97,6 +98,9 @@ class AppConstants {
   static const String upgradeCreatePaymentLink =
       'api/v1/upgrade/generatePaymentUrl';
   static const String upgradeVerifyPayment = 'api/v1/upgrade/verifyPayment';
+  /// PDF: PRO Menus Unlock — same premium flags as profile.plan.
+  static const String partnerUpgradeGetMyStatus =
+      'api/v1/partner/upgrade/getMyStatus';
   static const String profileGetById = 'api/v1/profile/getByID';
   static const String profileGetOwnerInfo = 'api/v1/profile/getOwnerInfo';
   static const String getTaxAvailability = 'api/v1/pricing/getTaxAvailability';
@@ -173,6 +177,11 @@ class AppConstants {
   static const String destroyProduct = 'api/v1/products/destroy';
   static const String updateProduct = 'api/v1/products/update';
   static const String getProductById = 'api/v1/products/getById';
+  /// Order-value delivery slabs (PDF: PRODUCT_DELIVERY_CHARGE_MOBILE_API).
+  static const String productsCartAmount = 'api/v1/products/cartAmount';
+  static const String productsGetCartAmount = 'api/v1/products/getCartAmount';
+  static const String productCartAmount = 'api/v1/product/cartAmount';
+  static const String partnerAffiliates = 'api/v1/products/partnerAffiliates';
   static const String productsUpdateStatus = 'api/v1/products/updateStatus';
   static const String productsUpdateHome = 'api/v1/products/updateHome';
   static const String getFreelancerProductOrders =

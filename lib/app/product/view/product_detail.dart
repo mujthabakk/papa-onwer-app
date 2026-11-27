@@ -110,6 +110,61 @@ class ProductDetailScreen extends StatelessWidget {
                             '${'Stock'.tr}: ${value.displayStock}',
                             style: const TextStyle(fontFamily: 'regular', fontSize: 14),
                           ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Text(
+                                '${'Qty'.tr}: ',
+                                style: const TextStyle(
+                                    fontFamily: 'regular', fontSize: 14),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () =>
+                                    value.changePreviewQuantity(-1),
+                                icon: const Icon(Icons.remove_circle_outline),
+                              ),
+                              Text(
+                                '${value.previewQuantity}',
+                                style: const TextStyle(
+                                    fontFamily: 'bold', fontSize: 15),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () =>
+                                    value.changePreviewQuantity(1),
+                                icon: const Icon(Icons.add_circle_outline),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            '${'Items total'.tr}: ${value.money(value.cartAmount.quantityAmount > 0 ? value.cartAmount.quantityAmount : value.displaySellPrice)}',
+                            style: const TextStyle(
+                                fontFamily: 'regular', fontSize: 14),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${'Delivery'.tr}: ${value.deliveryText}',
+                            style: const TextStyle(
+                                fontFamily: 'regular', fontSize: 14),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${'Total'.tr}: ${value.money(value.cartAmount.totalAmount > 0 ? value.cartAmount.totalAmount : (value.displaySellPrice + (value.product.deliveryCharge ?? 0)))}',
+                            style: const TextStyle(
+                                fontFamily: 'bold', fontSize: 15),
+                          ),
+                          if (value.freeDeliveryBanner != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              value.freeDeliveryBanner!.tr,
+                              style: TextStyle(
+                                fontFamily: 'regular',
+                                fontSize: 12,
+                                color: Colors.green[700],
+                              ),
+                            ),
+                          ],
                           if (value.displayDiscount > 0) ...[
                             const SizedBox(height: 4),
                             Text(

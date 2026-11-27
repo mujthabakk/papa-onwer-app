@@ -122,9 +122,9 @@ class AppDrawer extends StatelessWidget {
                       _item(
                         icon: Icons.image_outlined,
                         title: 'Gallery'.tr,
-                        isPremium: !isPremium,
+                        isPremium: value.showProBadge,
                         onTap: () => _closeAnd(() {
-                          if (isPremium) {
+                          if (value.canAccessProMenus) {
                             value.onGallary();
                           } else {
                             value.onPremiumRequired(context);
@@ -134,9 +134,9 @@ class AppDrawer extends StatelessWidget {
                       _item(
                         icon: Icons.ads_click,
                         title: 'Publish Ads'.tr,
-                        isPremium: !isPremium,
+                        isPremium: value.showProBadge,
                         onTap: () => _closeAnd(() {
-                          if (isPremium) {
+                          if (value.canAccessProMenus) {
                             value.onAds();
                           } else {
                             value.onPremiumRequired(context);
@@ -146,9 +146,9 @@ class AppDrawer extends StatelessWidget {
                       _item(
                         icon: Icons.campaign_outlined,
                         title: 'Manage Ads'.tr,
-                        isPremium: !isPremium,
+                        isPremium: value.showProBadge,
                         onTap: () => _closeAnd(() {
-                          if (isPremium) {
+                          if (value.canAccessProMenus) {
                             value.onManageAds();
                           } else {
                             value.onPremiumRequired(context);

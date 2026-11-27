@@ -20,7 +20,7 @@ val flutterVersionCode = (localProperties["flutter.versionCode"] ?: "1").toStrin
 val flutterVersionName = (localProperties["flutter.versionName"] ?: "1.0").toString()
 
 
-android {
+configure<com.android.build.api.dsl.ApplicationExtension> {
     namespace = "com.papabear.partner"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
@@ -29,13 +29,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-
-  
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
-
-    sourceSets["main"].java.srcDir("src/main/kotlin")
 
     signingConfigs {
         create("release") {
@@ -60,7 +53,19 @@ android {
         
  isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("release")        }
+            // Use the real release key when present; otherwise fall back to the
+            // debug key so a (non-Play-Store) release APK can still be built.
+            signingConfig = if (file("papabear.keystore").exists())
+                signingConfigs.getByName("release")
+            else
+                signingConfigs.getByName("debug")
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
     }
 }
 

@@ -746,7 +746,7 @@
 //           Container(
 //             padding: const EdgeInsets.all(24),
 //             decoration: BoxDecoration(
-//               color: Colors.grey[50],
+//               color: ThemeProvider.backgroundColor,
 //               borderRadius: BorderRadius.circular(20),
 //             ),
 //             child: Icon(

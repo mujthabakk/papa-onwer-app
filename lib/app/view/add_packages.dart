@@ -21,7 +21,7 @@ class _AddPackagesScreenState extends State<AddPackagesScreen> {
         return GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: Scaffold(
-            backgroundColor: Colors.grey[50],
+            backgroundColor: ThemeProvider.backgroundColor,
             appBar: AppBar(
               backgroundColor: ThemeProvider.appColor,
               iconTheme: const IconThemeData(color: ThemeProvider.whiteColor),
@@ -353,7 +353,7 @@ class _AddPackagesScreenState extends State<AddPackagesScreen> {
                           const SizedBox(height: 8),
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.grey[50],
+                              color: ThemeProvider.backgroundColor,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: Colors.grey[300]!),
                             ),
@@ -454,7 +454,7 @@ class _AddPackagesScreenState extends State<AddPackagesScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: ThemeProvider.backgroundColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey[300]!),
       ),
@@ -513,7 +513,7 @@ class _AddPackagesScreenState extends State<AddPackagesScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.grey[50],
+          color: ThemeProvider.backgroundColor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.grey[300]!),
         ),

@@ -69,6 +69,10 @@ class CreateProductsController extends GetxController implements GetxService {
   final productsPriceTextEditor = TextEditingController();
   final discountTextEditor = TextEditingController();
   final sellPriceTextEditor = TextEditingController();
+  bool affiliateEnabled = false;
+  final affiliatePercentTextEditor = TextEditingController();
+  DateTime? affiliateStart;
+  DateTime? affiliateEnd;
   final stockQtyTextEditor = TextEditingController();
   final colorTextEditor = TextEditingController();
   final measurementValueTextEditor = TextEditingController();
@@ -119,6 +123,66 @@ class CreateProductsController extends GetxController implements GetxService {
   }
 
   /// Unit + Quantity are required on the main product and every variant.
+  String? _affiliateValidationError() {
+    if (!affiliateEnabled) return null;
+    final percent = num.tryParse(affiliatePercentTextEditor.text.trim());
+    if (percent == null || percent <= 0 || percent > 100) {
+      return 'Enter an affiliate commission between 1 and 100.';
+    }
+    if (affiliateStart == null || affiliateEnd == null) {
+      return 'Select the affiliate start and end dates.';
+    }
+    if (affiliateEnd!.isBefore(affiliateStart!)) {
+      return 'Affiliate end date must be on or after the start date.';
+    }
+    return null;
+  }
+
+  String _ymd(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
+  }
+
+  String affiliateDateLabel(DateTime date) => _ymd(date);
+
+  Map<String, dynamic> _affiliateFields() {
+    final percent = num.tryParse(affiliatePercentTextEditor.text.trim()) ?? 0;
+    return {
+      'affiliate_enabled': affiliateEnabled ? 1 : 0,
+      'affiliate_market': affiliateEnabled ? 1 : 0,
+      'affiliate_percent': affiliateEnabled ? percent : 0,
+      if (affiliateEnabled && affiliateStart != null)
+        'affiliate_start': _ymd(affiliateStart!),
+      if (affiliateEnabled && affiliateEnd != null)
+        'affiliate_end': _ymd(affiliateEnd!),
+    };
+  }
+
+  Future<void> pickAffiliateDate({required bool isStart}) async {
+    final context = Get.context;
+    if (context == null) return;
+    final initial = isStart
+        ? (affiliateStart ?? DateTime.now())
+        : (affiliateEnd ?? affiliateStart ?? DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null) return;
+    if (isStart) {
+      affiliateStart = picked;
+      if (affiliateEnd != null && affiliateEnd!.isBefore(picked)) {
+        affiliateEnd = picked;
+      }
+    } else {
+      affiliateEnd = picked;
+    }
+    update();
+  }
+
   String? _unitAmountValidationError() {
     if (selectedMeasurementId == null) {
       return 'Please select a Unit.';
@@ -413,6 +477,12 @@ class CreateProductsController extends GetxController implements GetxService {
       disclaimerTextEditor.text = _productsInfo.disclaimer.toString();
       productsPriceTextEditor.text = _productsInfo.originalPrice.toString();
       sellPriceTextEditor.text = _productsInfo.sellPrice.toString();
+      affiliateEnabled = (_productsInfo.affiliateEnabled ?? 0) == 1;
+      affiliatePercentTextEditor.text = affiliateEnabled
+          ? _formatNumber((_productsInfo.affiliatePercent ?? 0).toDouble())
+          : '';
+      affiliateStart = DateTime.tryParse(_productsInfo.affiliateStart ?? '');
+      affiliateEnd = DateTime.tryParse(_productsInfo.affiliateEnd ?? '');
       hsnCodeTextEditor.text = _productsInfo.hsnCode.toString();
       discountTextEditor.text = _percentLabel(
         original: _productsInfo.originalPrice,
@@ -610,6 +680,11 @@ class CreateProductsController extends GetxController implements GetxService {
       showValidationDialog(unitError);
       return;
     }
+    final affiliateError = _affiliateValidationError();
+    if (affiliateError != null) {
+      showValidationDialog(affiliateError);
+      return;
+    }
     Get.dialog(
       SimpleDialog(
         children: [
@@ -663,6 +738,7 @@ class CreateProductsController extends GetxController implements GetxService {
       "colour": colorTextEditor.text.trim(),
       "color_name": colorTextEditor.text.trim(),
       ..._mainUnitFields(),
+      ..._affiliateFields(),
       "descriptions": descriptionTextEditor.text,
       "disclaimer": disclaimerTextEditor.text,
       // "in_home": inHome == true ? 1 : 0,
@@ -870,6 +946,11 @@ class CreateProductsController extends GetxController implements GetxService {
       showValidationDialog(unitError);
       return;
     }
+    final affiliateError = _affiliateValidationError();
+    if (affiliateError != null) {
+      showValidationDialog(affiliateError);
+      return;
+    }
 
     // Show loading dialog
     Get.dialog(
@@ -930,6 +1011,7 @@ class CreateProductsController extends GetxController implements GetxService {
       "colour": colorTextEditor.text.trim(),
       "color_name": colorTextEditor.text.trim(),
       ..._mainUnitFields(),
+      ..._affiliateFields(),
       "descriptions": descriptionTextEditor.text,
       "disclaimer": disclaimerTextEditor.text,
       // "in_home": inHome == true ? 1 : 0,

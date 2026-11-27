@@ -184,7 +184,7 @@ class _PackagesScreenState extends State<PackagesScreen>
     return GetBuilder<PackagesController>(
       builder: (value) {
         return Scaffold(
-          backgroundColor: Colors.grey[50],
+          backgroundColor: ThemeProvider.backgroundColor,
           appBar: AppBar(
             foregroundColor: ThemeProvider.whiteColor,
             backgroundColor: ThemeProvider.appColor,

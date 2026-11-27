@@ -286,7 +286,7 @@ class _PreviousAppointmentsScreenState extends State<PreviousAppointmentsScreen>
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.grey[50],
+              color: ThemeProvider.backgroundColor,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Icon(
@@ -739,7 +739,7 @@ class _PreviousAppointmentsScreenState extends State<PreviousAppointmentsScreen>
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.grey[50],
+              color: ThemeProvider.backgroundColor,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(12),
                 topRight: Radius.circular(12),

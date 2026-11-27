@@ -18,7 +18,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     return GetBuilder<OrderDetailsController>(
       builder: (controller) {
         return Scaffold(
-          backgroundColor: Colors.grey[50],
+          backgroundColor: ThemeProvider.backgroundColor,
           appBar: _buildAppBar(controller),
           body: controller.apiCalled == false
               ? _buildLoadingState()
@@ -384,7 +384,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.grey[50],
+              color: ThemeProvider.backgroundColor,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.grey[200]!),
             ),
@@ -488,7 +488,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: ThemeProvider.backgroundColor,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.grey[200]!),
       ),
@@ -582,7 +582,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: ThemeProvider.backgroundColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey[200]!),
       ),
@@ -753,7 +753,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: ThemeProvider.backgroundColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey[200]!),
       ),
@@ -895,7 +895,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: hasNotes ? Colors.purple[50] : Colors.grey[50],
+              color: hasNotes ? Colors.purple[50] : ThemeProvider.backgroundColor,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: hasNotes ? Colors.purple[200]! : Colors.grey[200]!,
@@ -968,7 +968,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: hasNotes ? Colors.blue[50] : Colors.grey[50],
+              color: hasNotes ? Colors.blue[50] : ThemeProvider.backgroundColor,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: hasNotes ? Colors.blue[200]! : Colors.grey[200]!,
@@ -1343,7 +1343,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: Colors.grey[50],
+                  color: ThemeProvider.backgroundColor,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey[300]!),
                 ),

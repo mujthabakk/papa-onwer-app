@@ -75,9 +75,21 @@ class ProfileController extends GetxController
     return premium.value;
   }
 
+  var proMenusUnlocked = false.obs;
+  var proRequired = true.obs;
+
+  /// PDF: Gallery / Publish Ads / Manage Ads — no PRO when unlocked or premium.
+  bool get canAccessProMenus => premium.value;
+
+  bool get showProBadge =>
+      proRequired.value && !premium.value && !proMenusUnlocked.value;
+
   void applyPlan(PartnerPlanModel plan) {
     plan.save(parser.sharedPreferencesManager);
-    premium.value = plan.isActivePremium;
+    // Prefer unlock flags; fallback isActivePremium for older payloads.
+    premium.value = plan.canAccessProMenus;
+    proMenusUnlocked.value = plan.proMenusUnlocked;
+    proRequired.value = plan.proRequired;
     planName.value = plan.displayName;
     planExpiresAt.value = plan.upgradeExpiresAt ?? '';
     planDaysRemaining.value = plan.daysRemaining;
@@ -91,6 +103,7 @@ class ProfileController extends GetxController
 
   Future<void> refreshPlan() async {
     if (!parser.sharedPreferencesManager.hasOwnerSession()) return;
+    var applied = false;
     try {
       var response = await parser.getProfileById();
       if (response.statusCode != 200) {
@@ -108,12 +121,24 @@ class ProfileController extends GetxController
         final plan = PartnerPlanModel.extract(response.body);
         if (plan != null) {
           applyPlan(plan);
-          await TaxHelper.refresh();
-          return;
+          applied = true;
         }
       }
     } catch (_) {}
-    loadLocalPlan();
+
+    // PDF: also bind unlock flags from getMyStatus (authoritative for PRO menus).
+    try {
+      final status = await parser.getMyUpgradeStatus();
+      if (status.statusCode == 200) {
+        final plan = PartnerPlanModel.extract(status.body);
+        if (plan != null) {
+          applyPlan(plan);
+          applied = true;
+        }
+      }
+    } catch (_) {}
+
+    if (!applied) loadLocalPlan();
     await TaxHelper.refresh();
   }
 
@@ -173,6 +198,10 @@ class ProfileController extends GetxController
 
   void onProducts() {
     AppNav.toNamed(AppRouter.getProductsRoute());
+  }
+
+  void onAffiliateMarket() {
+    AppNav.toNamed(AppRouter.getPartnerAffiliatesRoute());
   }
 
   void onPackages() {

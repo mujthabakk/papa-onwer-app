@@ -34,16 +34,29 @@ class CreateProductsParser {
     return sharedPreferencesManager.getString('uid') ?? '';
   }
 
-  Future<Response> getProductById(String id) async {
+  Future<Response> getProductById(String id, {int quantity = 1}) async {
     return apiService.postPrivate(
       AppConstants.getProductById,
-      {"id": id, "product_id": id},
+      {
+        "id": id,
+        "product_id": id,
+        "quantity": quantity < 1 ? 1 : quantity,
+      },
       token,
     );
   }
 
   Future<Response> updateProducts(var body) async {
     return apiService.postPrivate(AppConstants.updateProduct, body, token);
+  }
+
+  Future<Response> partnerAffiliates() async {
+    final uid = int.tryParse(getFreelancerId()) ?? getFreelancerId();
+    return apiService.postPrivate(
+      AppConstants.partnerAffiliates,
+      {'uid': uid, 'id': uid},
+      token,
+    );
   }
 
   Future<Response> getForm() async {

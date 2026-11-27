@@ -12,6 +12,7 @@ import 'package:ultimate_salon_owner_flutter/app/controller/individual_categorie
 import 'package:ultimate_salon_owner_flutter/app/controller/individual_cities_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/profile_menu_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/router.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/app_image.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/coordinate_validator.dart';
@@ -63,8 +64,30 @@ class IndividualProfileController extends GetxController
   ];
 
   bool apiCalled = false;
+  List<int> selectedCategoryIds = [];
 
   IndividualProfileController({required this.parser});
+
+  int get selectedCategoryCount {
+    if (individualInfo.webCatesData != null &&
+        individualInfo.webCatesData!.isNotEmpty) {
+      return individualInfo.webCatesData!.length;
+    }
+    return selectedCategoryIds.length;
+  }
+
+  String get categoriesLabel {
+    final names = (individualInfo.webCatesData ?? [])
+        .map((e) => (e.name ?? '').trim())
+        .where((name) =>
+            name.isNotEmpty &&
+            !name.toLowerCase().startsWith('category '))
+        .toList();
+    if (names.isNotEmpty) return names.join(', ');
+    final count = selectedCategoryCount;
+    if (count <= 0) return 'No categories selected';
+    return '$count categories selected';
+  }
 
   @override
   void onInit() {
@@ -73,54 +96,167 @@ class IndividualProfileController extends GetxController
     cover.value = parser.getCover();
   }
 
+  List<int> _parseCategoryIds(dynamic raw) {
+    if (raw == null) return [];
+    if (raw is List) {
+      return raw
+          .map((e) => int.tryParse(e.toString().trim()) ?? 0)
+          .where((e) => e > 0)
+          .toList();
+    }
+    final text = raw
+        .toString()
+        .replaceAll('[', '')
+        .replaceAll(']', '')
+        .replaceAll('"', '')
+        .trim();
+    if (text.isEmpty || text.toLowerCase() == 'null') return [];
+    return text
+        .split(',')
+        .map((e) => int.tryParse(e.trim()) ?? 0)
+        .where((e) => e > 0)
+        .toList();
+  }
+
+  void applySelectedCategories(
+    List<int> ids, {
+    List<WebCatesData>? named,
+  }) {
+    selectedCategoryIds = List<int>.from(ids);
+    _individualInfo.categories = ids.toString();
+    if (named != null && named.isNotEmpty) {
+      _individualInfo.webCatesData = named;
+    } else if (ids.isNotEmpty) {
+      // Keep existing names when possible; only fill missing ids.
+      final existing = {
+        for (final row in individualInfo.webCatesData ?? <WebCatesData>[])
+          if (row.id != null) row.id!: row
+      };
+      _individualInfo.webCatesData = ids
+          .map((id) =>
+              existing[id] ?? WebCatesData(id: id, name: 'Category $id'))
+          .toList();
+    } else {
+      _individualInfo.webCatesData = [];
+    }
+    update();
+  }
+
+  Future<void> resolveCategoryNames() async {
+    if (selectedCategoryIds.isEmpty) return;
+    final hasRealNames = (individualInfo.webCatesData ?? []).any((e) {
+      final name = (e.name ?? '').trim();
+      return name.isNotEmpty && !name.toLowerCase().startsWith('category ');
+    });
+    if (hasRealNames &&
+        (individualInfo.webCatesData?.length ?? 0) >=
+            selectedCategoryIds.length) {
+      return;
+    }
+    try {
+      final response = await parser.fetchCategories();
+      if (response.statusCode != 200 || response.body is! Map) return;
+      final rows = response.body['data'];
+      if (rows is! List) return;
+      final map = <int, String>{};
+      for (final row in rows) {
+        if (row is! Map) continue;
+        final id = int.tryParse('${row['id'] ?? ''}');
+        final name = row['name']?.toString().trim() ?? '';
+        if (id != null && id > 0 && name.isNotEmpty) {
+          map[id] = name;
+        }
+      }
+      _individualInfo.webCatesData = selectedCategoryIds
+          .map((id) => WebCatesData(id: id, name: map[id] ?? 'Category $id'))
+          .toList();
+      update();
+    } catch (_) {}
+  }
+
+  void _applyProfileData(Map<String, dynamic> data) {
+    _timesList = [];
+    _individualInfo = IndividualInfoModel.fromJson(data);
+    selectedCategoryIds = _parseCategoryIds(
+      data['categories_list'] ?? data['categories'],
+    );
+    if ((_individualInfo.webCatesData == null ||
+            _individualInfo.webCatesData!.isEmpty) &&
+        selectedCategoryIds.isNotEmpty) {
+      _individualInfo.webCatesData = selectedCategoryIds
+          .map((id) => WebCatesData(id: id, name: 'Category $id'))
+          .toList();
+    }
+
+    haveHome = _individualInfo.inHome == 1 ? true : false;
+    haveShop = _individualInfo.haveShop == 1 ? true : false;
+    havePopular = _individualInfo.popular == 1 ? true : false;
+    aboutTextEditor.text = individualInfo.about?.toString() ?? '';
+    addressTextEditor.text = individualInfo.address?.toString() ?? '';
+    websiteTextEditor.text = individualInfo.website?.toString() ?? '';
+    if (websiteTextEditor.text == 'null') websiteTextEditor.text = '';
+    if (aboutTextEditor.text == 'null') aboutTextEditor.text = '';
+
+    zipCodeTextEditor.text = individualInfo.zipcode?.toString() ?? '';
+    latTextEditor.text = individualInfo.lat?.toString() ?? '';
+    lngTextEditor.text = individualInfo.lng?.toString() ?? '';
+
+    bankNameTextEditor.text = individualInfo.bankName?.toString() ?? '';
+    bankIFSCTextEditor.text = individualInfo.bankIfsc?.toString() ?? '';
+    bankCNameTextEditor.text = individualInfo.bankCustomerName?.toString() ?? '';
+    accNoTextEditor.text = individualInfo.bankAccountNumber?.toString() ?? '';
+
+    panTextEditor.text = individualInfo.pan?.toString() ?? '';
+    gstTextEditor.text = individualInfo.vat?.toString() ?? '';
+    whatsappTextEditor.text = individualInfo.whatsappNumber?.toString() ?? '';
+
+    final timing = individualInfo.timing;
+    if (timing != null && timing != 'NA' && timing.trim().isNotEmpty) {
+      try {
+        final times = jsonDecode(timing);
+        if (times is List) {
+          for (final element in times) {
+            if (element is Map) {
+              _timesList.add(
+                  TimingModel.fromJson(Map<String, dynamic>.from(element)));
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (individualInfo.id != null) {
+      parser.saveId(individualInfo.id.toString());
+    }
+    parser.saveLocation(
+      cid: individualInfo.cid,
+      lat: individualInfo.lat,
+      lng: individualInfo.lng,
+    );
+    final bg = data['background']?.toString() ??
+        data['cover']?.toString() ??
+        '';
+    if (AppImage.isValidPath(bg)) {
+      cover.value = bg;
+    }
+  }
+
   Future<void> getCateById() async {
     var response = await parser.getIndividualById();
     apiCalled = true;
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
+    if (response.statusCode == 200 &&
+        response.body is Map &&
+        response.body['data'] is Map) {
       Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
       debugPrint(myMap.toString());
-      _timesList = [];
-      var data = myMap['data'];
-      IndividualInfoModel invidualData = IndividualInfoModel.fromJson(data);
-      _individualInfo = invidualData;
-
-      ///cover.value = _individualInfo.background.toString();
-      haveHome = _individualInfo.inHome == 1 ? true : false;
-      haveShop = _individualInfo.haveShop == 1 ? true : false;
-      havePopular = _individualInfo.popular == 1 ? true : false;
-      aboutTextEditor.text = individualInfo.about.toString();
-      addressTextEditor.text = individualInfo.address.toString();
-      websiteTextEditor.text = individualInfo.website.toString();
-
-      zipCodeTextEditor.text = individualInfo.zipcode.toString();
-      latTextEditor.text = individualInfo.lat.toString();
-      lngTextEditor.text = individualInfo.lng.toString();
-
-      bankNameTextEditor.text = individualInfo.bankName.toString();
-      bankIFSCTextEditor.text = individualInfo.bankIfsc.toString();
-      bankCNameTextEditor.text = individualInfo.bankCustomerName.toString();
-      accNoTextEditor.text = individualInfo.bankAccountNumber.toString();
-
-      panTextEditor.text = individualInfo.pan.toString();
-      gstTextEditor.text = individualInfo.vat.toString();
-      whatsappTextEditor.text = individualInfo.whatsappNumber.toString();
-
-      if (individualInfo.timing != 'NA') {
-        var times = jsonDecode(individualInfo.timing.toString());
-        times.forEach((element) {
-          TimingModel datas = TimingModel.fromJson(element);
-          _timesList.add(datas);
-        });
-      }
-
-      parser.saveId(individualInfo.id.toString());
-      parser.saveLocation(
-        cid: individualInfo.cid,
-        lat: individualInfo.lat,
-        lng: individualInfo.lng,
-      );
+      _applyProfileData(Map<String, dynamic>.from(myMap['data']));
+      await resolveCategoryNames();
       update();
+    } else if (response.statusCode == 404) {
+      // Stale prefs id (e.g. "1") must not be reused for category update.
+      parser.clearSavedProfileId();
+      debugPrint('Individual profile not found; showing empty edit form');
     } else {
       ApiChecker.checkApi(response);
     }
@@ -165,8 +301,10 @@ class IndividualProfileController extends GetxController
         if (response.body['data'] != null && response.body['data'] != '') {
           dynamic body = response.body["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
-            cover.value = body['image_name'];
-            debugPrint(cover.value);
+            final imageName = body['image_name'].toString().trim();
+            cover.value = imageName;
+            parser.sharedPreferencesManager.putString('cover', imageName);
+            debugPrint(AppImage.url(imageName) ?? imageName);
             update();
           }
         }
@@ -385,7 +523,9 @@ class IndividualProfileController extends GetxController
     );
 
     var body = {
-      "id": individualInfo.id,
+      "id": individualInfo.id ?? parser.getSavedProfileId(),
+      "uid": parser.uid,
+      "categories": selectedCategoryIds,
       "address": addressTextEditor.text,
       "website": websiteTextEditor.text,
       "lat": latTextEditor.text,
@@ -456,8 +596,11 @@ class IndividualProfileController extends GetxController
 
   void onSelectCategories() {
     Get.delete<IndividualprofileCategoriesController>(force: true);
+    final seed = selectedCategoryIds.isNotEmpty
+        ? selectedCategoryIds.toString()
+        : individualInfo.categories;
     Get.toNamed(AppRouter.getIndividualProfileCategoriesRoute(),
-        arguments: [individualInfo.categories]);
+        arguments: [seed]);
   }
 
   void onSelectFacilities() {

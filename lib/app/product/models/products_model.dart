@@ -7,6 +7,20 @@ class ProductsModel {
   double? originalPrice;
   double? sellPrice;
   double? discount;
+  /// Slab delivery for current qty (from getById / cartAmount) — not a fixed product field.
+  double? deliveryCharge;
+  double? quantityAmount;
+  double? totalAmount;
+  double? amountToFreeDelivery;
+  double? freeDeliveryFrom;
+  String? deliveryLabel;
+  int? deliveryFree;
+  List<Map<String, dynamic>> deliverySlabs = [];
+  int? affiliateEnabled;
+  double? affiliatePercent;
+  String? affiliateStart;
+  String? affiliateEnd;
+  int? affiliateLive;
   int? cateId;
   int? subCateId;
   int? inHome;
@@ -134,6 +148,53 @@ class ProductsModel {
             '${json['sell_price'] ?? json['amount'] ?? 0}') ??
         0;
     discount = double.tryParse('${json['discount'] ?? 0}') ?? 0;
+    deliveryCharge = double.tryParse(
+            '${json['delivery_charge'] ?? json['delivery_charges'] ?? json['shipping_charge'] ?? json['shipping'] ?? json['delivery_fee'] ?? 0}') ??
+        0;
+    quantityAmount =
+        double.tryParse('${json['quantity_amount'] ?? 0}') ?? 0;
+    totalAmount = double.tryParse(
+            '${json['total_amount'] ?? json['grand_total'] ?? 0}') ??
+        0;
+    amountToFreeDelivery =
+        double.tryParse('${json['amount_to_free_delivery'] ?? 0}') ?? 0;
+    freeDeliveryFrom =
+        double.tryParse('${json['free_delivery_from'] ?? 699}') ?? 699;
+    deliveryLabel = json['delivery_label']?.toString();
+    deliveryFree = _flag(json['delivery_free'] ??
+        ((deliveryCharge ?? 0) <= 0 ? 1 : 0));
+    final slabs = json['delivery_slabs'];
+    if (slabs is List) {
+      deliverySlabs = slabs
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
+    affiliateEnabled = _flag(json['affiliate_enabled'] ?? json['affiliate_market']);
+    affiliatePercent =
+        double.tryParse('${json['affiliate_percent'] ?? 0}') ?? 0;
+    affiliateStart = json['affiliate_start']?.toString();
+    affiliateEnd = json['affiliate_end']?.toString();
+    affiliateLive = _flag(json['affiliate_live']);
+    if (json['affiliate'] is Map) {
+      final affiliate = Map<String, dynamic>.from(json['affiliate']);
+      if ((affiliateEnabled ?? 0) == 0) {
+        affiliateEnabled = _flag(
+            affiliate['affiliate_enabled'] ?? affiliate['enabled']);
+      }
+      if ((affiliatePercent ?? 0) == 0) {
+        affiliatePercent =
+            double.tryParse('${affiliate['affiliate_percent'] ?? affiliate['percent'] ?? 0}') ??
+                0;
+      }
+      affiliateStart ??=
+          (affiliate['affiliate_start'] ?? affiliate['start'])?.toString();
+      affiliateEnd ??=
+          (affiliate['affiliate_end'] ?? affiliate['end'])?.toString();
+      if ((affiliateLive ?? 0) == 0) {
+        affiliateLive = _flag(affiliate['affiliate_live'] ?? affiliate['live']);
+      }
+    }
     cateId = int.tryParse('${json['cate_id'] ?? ''}');
     subCateId = int.tryParse('${json['sub_cate_id'] ?? ''}');
     inHome = int.tryParse('${json['in_home'] ?? 0}') ?? 0;
@@ -288,6 +349,14 @@ class ProductsModel {
     data['original_price'] = originalPrice;
     data['sell_price'] = sellPrice;
     data['discount'] = discount;
+    data['delivery_charge'] = deliveryCharge;
+    data['quantity_amount'] = quantityAmount;
+    data['total_amount'] = totalAmount;
+    data['amount_to_free_delivery'] = amountToFreeDelivery;
+    data['free_delivery_from'] = freeDeliveryFrom;
+    data['delivery_label'] = deliveryLabel;
+    data['delivery_free'] = deliveryFree;
+    data['delivery_slabs'] = deliverySlabs;
     data['cate_id'] = cateId;
     data['sub_cate_id'] = subCateId;
     data['hsn_code'] = hsnCode;

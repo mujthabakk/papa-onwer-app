@@ -1204,6 +1204,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skeletons/skeletons.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/models/ad_plan_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/ads_publish_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/app_image.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
@@ -1504,7 +1505,7 @@ class _AdsPublishScreenState extends State<AdsPublishScreen> {
 
   // Duration List Widget
   Widget _buildDurationList(
-      AdsPublishController value, List products, int? selectedIdx) {
+      AdsPublishController value, List<AdPlanModel> products, int? selectedIdx) {
     return SizedBox(
       height: 180,
       child: ListView.separated(
@@ -1513,10 +1514,8 @@ class _AdsPublishScreenState extends State<AdsPublishScreen> {
         separatorBuilder: (context, index) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final isSelected = index == selectedIdx;
-          final plan = products[index] as Map;
-          final price = plan['price'] as num;
-          const currency = r'$';
-          final title = plan['title']?.toString() ?? '';
+          final plan = products[index];
+          final title = plan.title;
 
           return InkWell(
             onTap: () {
@@ -1526,8 +1525,7 @@ class _AdsPublishScreenState extends State<AdsPublishScreen> {
                 } else {
                   selectedIndex2 = isSelected ? null : index;
                 }
-                value.selectedDurationValue = plan['key']?.toString() ?? '';
-                value.setAdPrice(price);
+                value.selectPlan(plan);
               });
             },
             child: Container(
@@ -1572,7 +1570,7 @@ class _AdsPublishScreenState extends State<AdsPublishScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text('Price: $price $currency'.tr,
+                        Text('${'Price'.tr}: ${plan.priceLabel}',
                           style: TextStyle(
                             fontFamily: 'regular',
                             fontSize: 14,

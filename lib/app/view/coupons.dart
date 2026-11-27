@@ -23,7 +23,7 @@ class _CouponsScreenState extends State<CouponsScreen> {
   Widget build(BuildContext context) {
     return GetBuilder<CouponsController>(builder: (_controller) {
       return Scaffold(
-        backgroundColor: Colors.grey[50],
+        backgroundColor: ThemeProvider.backgroundColor,
         floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
         floatingActionButton: FloatingActionButton.small(
           heroTag: 'add_offer_fab',
@@ -1049,7 +1049,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: ThemeProvider.backgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
@@ -1112,7 +1112,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     filled: true,
-                    fillColor: Colors.grey[50],
+                    fillColor: ThemeProvider.backgroundColor,
                   ),
                   items: [
                     DropdownMenuItem(value: 1, child: Text('Percentage (%)'.tr)),
@@ -1461,7 +1461,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
             borderSide: const BorderSide(color: Color(0xFF6C5CE7), width: 2),
           ),
           filled: true,
-          fillColor: readOnly ? Colors.grey[100] : Colors.grey[50],
+          fillColor: readOnly ? Colors.grey[100] : ThemeProvider.backgroundColor,
         ),
         validator: (value) {
           if (validator.isEmpty) return null;
@@ -1504,7 +1504,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
             borderSide: const BorderSide(color: Color(0xFF6C5CE7), width: 2),
           ),
           filled: true,
-          fillColor: Colors.grey[50],
+          fillColor: ThemeProvider.backgroundColor,
         ),
         validator: (value) {
           if (value == null || value.isEmpty) {

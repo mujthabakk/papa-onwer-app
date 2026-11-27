@@ -14,6 +14,9 @@ class PartnerPlanModel {
   final bool isExpired;
   final int daysRemaining;
   final String releasedAccess;
+  final bool proMenusUnlocked;
+  final bool proRequired;
+  final Map<String, dynamic> features;
 
   const PartnerPlanModel({
     this.id,
@@ -28,10 +31,23 @@ class PartnerPlanModel {
     this.upgradeExpiresAt,
     this.isExpired = false,
     this.daysRemaining = 0,
-    this.releasedAccess = 'all',
+    this.releasedAccess = '',
+    this.proMenusUnlocked = false,
+    this.proRequired = true,
+    this.features = const {},
   });
 
   bool get isActivePremium => isPremium && !isExpired;
+
+  /// PDF: hide PRO when unlocked OR not required OR premium/upgrade.
+  bool get canAccessProMenus =>
+      proMenusUnlocked ||
+      !proRequired ||
+      isActivePremium ||
+      upgrade == 1;
+
+  /// PDF: show PRO badge only when required and not premium.
+  bool get showProBadge => proRequired && !isActivePremium && !proMenusUnlocked;
 
   String get displayName {
     final titled = (title ?? '').trim();
@@ -42,24 +58,40 @@ class PartnerPlanModel {
     if (coded.isNotEmpty) {
       return '${coded[0].toUpperCase()}${coded.substring(1)}';
     }
-    return isActivePremium ? 'Premium' : '';
+    return isActivePremium || proMenusUnlocked ? 'All Access' : '';
   }
 
   factory PartnerPlanModel.fromJson(Map<String, dynamic> json) {
+    final released = _toNullableString(json['released_access']) ?? '';
+    final unlockedFlag = json.containsKey('pro_menus_unlocked')
+        ? _toBool(json['pro_menus_unlocked'])
+        : released.toLowerCase() == 'all';
+    final requiredFlag = json.containsKey('pro_required')
+        ? _toBool(json['pro_required'])
+        : !unlockedFlag;
+    final premium = _toBool(json['is_premium']) ||
+        _toInt(json['upgrade']) == 1 ||
+        unlockedFlag;
+    final rawFeatures = json['features'];
     return PartnerPlanModel(
       id: _toInt(json['id']),
-      code: _toNullableString(json['code']),
+      code: _toNullableString(json['code'] ?? json['plan_code']),
       name: _toNullableString(json['name']),
       title: _toNullableString(json['title']),
       country: _toNullableString(json['country']),
       planAccess: _toNullableString(json['plan_access']),
-      isPremium: _toBool(json['is_premium']) || _toInt(json['upgrade']) == 1,
-      upgrade: _toInt(json['upgrade']) ?? 0,
+      isPremium: premium,
+      upgrade: _toInt(json['upgrade']) ?? (premium ? 1 : 0),
       upgradeDate: _toNullableString(json['upgrade_date']),
       upgradeExpiresAt: _toNullableString(json['upgrade_expires_at']),
       isExpired: _toBool(json['is_expired']),
       daysRemaining: _toInt(json['days_remaining']) ?? 0,
-      releasedAccess: _toNullableString(json['released_access']) ?? 'all',
+      releasedAccess: released,
+      proMenusUnlocked: unlockedFlag,
+      proRequired: requiredFlag,
+      features: rawFeatures is Map
+          ? Map<String, dynamic>.from(rawFeatures)
+          : const {},
     );
   }
 
@@ -70,17 +102,36 @@ class PartnerPlanModel {
       map['plan'],
       map['data'] is Map ? (map['data'] as Map)['plan'] : null,
       map['user'] is Map ? (map['user'] as Map)['plan'] : null,
+      // getMyStatus returns premium flags on data itself.
+      map['data'],
+      map,
     ];
     for (final raw in candidates) {
-      if (raw is Map) {
-        return PartnerPlanModel.fromJson(Map<String, dynamic>.from(raw));
+      if (raw is! Map) continue;
+      final row = Map<String, dynamic>.from(raw);
+      if (_looksLikePlan(row)) {
+        return PartnerPlanModel.fromJson(row);
       }
     }
     return null;
   }
 
+  static bool _looksLikePlan(Map<String, dynamic> row) {
+    return row.containsKey('is_premium') ||
+        row.containsKey('pro_menus_unlocked') ||
+        row.containsKey('pro_required') ||
+        row.containsKey('released_access') ||
+        row.containsKey('plan_access') ||
+        row.containsKey('upgrade') ||
+        row.containsKey('code') ||
+        row.containsKey('plan_code');
+  }
+
   void save(SharedPreferencesManager prefs) {
-    prefs.putBool('premium', isActivePremium);
+    prefs.putBool('premium', canAccessProMenus);
+    prefs.putBool('is_premium', isPremium);
+    prefs.putBool('pro_menus_unlocked', proMenusUnlocked);
+    prefs.putBool('pro_required', proRequired);
     prefs.putString('plan_code', code ?? '');
     prefs.putString('plan_name', displayName);
     prefs.putString('plan_title', title ?? '');
@@ -95,6 +146,16 @@ class PartnerPlanModel {
   }
 
   static PartnerPlanModel load(SharedPreferencesManager prefs) {
+    final released = prefs.getString('released_access') ?? '';
+    final unlocked = prefs.isKeyExists('pro_menus_unlocked') == true
+        ? prefs.getBool('pro_menus_unlocked')
+        : released.toLowerCase() == 'all';
+    final required = prefs.isKeyExists('pro_required') == true
+        ? prefs.getBool('pro_required')
+        : !unlocked;
+    final premium = prefs.isKeyExists('is_premium') == true
+        ? prefs.getBool('is_premium')
+        : prefs.getBool('premium');
     return PartnerPlanModel(
       id: prefs.getInt('plan_id'),
       code: _emptyToNull(prefs.getString('plan_code')),
@@ -102,19 +163,24 @@ class PartnerPlanModel {
       title: _emptyToNull(prefs.getString('plan_title')),
       country: _emptyToNull(prefs.getString('plan_country')),
       planAccess: _emptyToNull(prefs.getString('plan_access')),
-      isPremium: prefs.getBool('premium'),
-      upgrade: prefs.getBool('premium') ? 1 : 0,
+      isPremium: premium,
+      upgrade: premium || unlocked ? 1 : 0,
       upgradeDate: _emptyToNull(prefs.getString('plan_upgrade_date')),
       upgradeExpiresAt: _emptyToNull(prefs.getString('plan_expires_at')),
       isExpired: prefs.getBool('plan_is_expired'),
       daysRemaining: prefs.getInt('plan_days_remaining') ?? 0,
-      releasedAccess: prefs.getString('released_access') ?? 'all',
+      releasedAccess: released,
+      proMenusUnlocked: unlocked,
+      proRequired: required,
     );
   }
 
   static void clear(SharedPreferencesManager prefs) {
     for (final key in [
       'premium',
+      'is_premium',
+      'pro_menus_unlocked',
+      'pro_required',
       'plan_code',
       'plan_name',
       'plan_title',

@@ -27,6 +27,7 @@ import 'package:ultimate_salon_owner_flutter/app/backend/binding/calendar_bindin
 import 'package:ultimate_salon_owner_flutter/app/backend/binding/chat_binding.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/binding/contact_us_binding.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/binding/create_products_binding.dart';
+import 'package:ultimate_salon_owner_flutter/app/product/binding/partner_affiliates_binding.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/binding/product_detail_binding.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/binding/profile_categories_binding.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/binding/gallary_binding.dart';
@@ -88,6 +89,7 @@ import 'package:ultimate_salon_owner_flutter/app/view/calendar.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/chat.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/contact_us.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/view/create_product.dart';
+import 'package:ultimate_salon_owner_flutter/app/product/view/partner_affiliates.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/view/product_detail.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/profile_business.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/gallary.dart';
@@ -169,6 +171,7 @@ class AppRouter {
   static const String complaintRoutes = '/complaint';
 
   static const String createProductsRoutes = '/create_products';
+  static const String partnerAffiliatesRoutes = '/partner_affiliates';
   static const String productDetailRoutes = '/product_detail';
   static const String shopCategoriesRoutes = '/shop_categories';
   static const String shopSubCategoriesRoutes = '/shop_subcategories';
@@ -240,6 +243,7 @@ class AppRouter {
   static String getComplaintRoute() => complaintRoutes;
 
   static String getCreateProductsRoute() => createProductsRoutes;
+  static String getPartnerAffiliatesRoute() => partnerAffiliatesRoutes;
   static String getProductDetailRoute() => productDetailRoutes;
   static String getShopCategoriesRoute() => shopCategoriesRoutes;
   static String getShopSubCategoriesRoute() => shopSubCategoriesRoutes;
@@ -429,6 +433,10 @@ class AppRouter {
         name: createProductsRoutes,
         page: () => const CreateProductsScreen(),
         binding: CretaeProductsBinding()),
+    GetPage(
+        name: partnerAffiliatesRoutes,
+        page: () => const PartnerAffiliatesScreen(),
+        binding: PartnerAffiliatesBinding()),
     GetPage(
         name: productDetailRoutes,
         page: () => const ProductDetailScreen(),

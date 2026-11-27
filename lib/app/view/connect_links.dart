@@ -13,7 +13,7 @@ class ConnectLinksScreen extends StatelessWidget {
       return GetBuilder<ConnectLinksController>(
       builder: (controller) {
         return Scaffold(
-          backgroundColor: const Color(0xFFF8F9FA),
+          backgroundColor: ThemeProvider.backgroundColor,
           appBar: AppBar(
             backgroundColor: ThemeProvider.appColor,
             foregroundColor: Colors.white,

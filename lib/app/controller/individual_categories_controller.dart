@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/add_profile_model.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/models/individual_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/parse/individual_categories_parse.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/profile_individual_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
@@ -26,16 +27,32 @@ class IndividualprofileCategoriesController extends GetxController
   void onInit() {
     super.onInit();
     selectCategories();
-    if (Get.arguments[0] != null) {
-      selectedCategories = [];
-      var ids = Get.arguments[0]
-          .toString()
-          .replaceAll('[', '')
-          .replaceAll(']', '') // Remove ']' from the string
-          .split(',');
-      selectedCategories = ids.map((data) => int.parse(data)).toList();
+    final args = Get.arguments;
+    if (args is List && args.isNotEmpty && args[0] != null) {
+      selectedCategories = _parseIds(args[0]);
       debugPrint(selectedCategories.toString());
     }
+  }
+
+  List<int> _parseIds(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .map((e) => int.tryParse(e.toString().trim()) ?? 0)
+          .where((e) => e > 0)
+          .toList();
+    }
+    final text = raw
+        .toString()
+        .replaceAll('[', '')
+        .replaceAll(']', '')
+        .replaceAll('"', '')
+        .trim();
+    if (text.isEmpty || text.toLowerCase() == 'null') return [];
+    return text
+        .split(',')
+        .map((e) => int.tryParse(e.trim()) ?? 0)
+        .where((e) => e > 0)
+        .toList();
   }
 
   Future<void> selectCategories() async {
@@ -113,7 +130,37 @@ class IndividualprofileCategoriesController extends GetxController
     Get.back();
     debugPrint(response.bodyString);
     if (response.statusCode == 200) {
-      Get.find<IndividualProfileController>().getCateById();
+      final profile = Get.find<IndividualProfileController>();
+      final named = _categories
+          .where((c) =>
+              c.isChecked == true &&
+              c.id != null &&
+              selectedCategories.contains(c.id))
+          .map((c) => WebCatesData(id: c.id, name: c.name))
+          .toList();
+      // Show selected category names on the edit form immediately.
+      profile.applySelectedCategories(selectedCategories, named: named);
+      if (response.body is Map && response.body['data'] is Map) {
+        final data = Map<String, dynamic>.from(response.body['data']);
+        final rowUid = data['uid']?.toString();
+        final myUid = parser.uid;
+        // Only apply server row when it belongs to this partner.
+        if (rowUid == null || rowUid.isEmpty || rowUid == myUid) {
+          if (data['id'] != null) {
+            parser.sharedPreferencesManager
+                .putString('id', data['id'].toString());
+          }
+        }
+      }
+      await profile.getCateById();
+      // Keep names if API returns empty web_cates_data.
+      if (named.isNotEmpty) {
+        profile.applySelectedCategories(selectedCategories, named: named);
+      } else if (profile.selectedCategoryCount == 0 &&
+          selectedCategories.isNotEmpty) {
+        profile.applySelectedCategories(selectedCategories);
+        await profile.resolveCategoryNames();
+      }
       successToast('Categories Updated');
       onBack();
     } else {

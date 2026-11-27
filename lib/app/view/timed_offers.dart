@@ -13,7 +13,7 @@ class TimedOffersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return GetBuilder<TimedOffersController>(builder: (controller) {
       return Scaffold(
-        backgroundColor: Colors.grey[50],
+        backgroundColor: ThemeProvider.backgroundColor,
         body: CustomScrollView(
           slivers: [
             SliverAppBar(

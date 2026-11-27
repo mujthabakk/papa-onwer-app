@@ -297,44 +297,30 @@ class LocalePickerBar extends StatelessWidget {
       itemBuilder: (context, index) {
         final language = controller.languages[index];
         final selected = controller.languageCode == language.code;
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: selected ? ThemeProvider.appColor : Colors.grey.shade200,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor:
-                  selected ? ThemeProvider.appColor : Colors.grey.shade200,
-              child: Text(
-                language.code.toUpperCase(),
-                style: TextStyle(
-                  fontFamily: 'bold',
-                  fontSize: 11,
-                  color: selected ? Colors.white : ThemeProvider.blackColor,
-                  fontWeight: FontWeight.bold,
-                ),
+        return _LocaleOptionTile(
+          selected: selected,
+          leading: CircleAvatar(
+            backgroundColor: selected
+                ? const Color(0xFF8B5CF6)
+                : const Color(0xFF2A2A35),
+            child: Text(
+              language.code.toUpperCase(),
+              style: const TextStyle(
+                fontFamily: 'bold',
+                fontSize: 11,
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            title: Text(
-              language.nativeName.isNotEmpty
-                  ? language.nativeName
-                  : language.name,
-              style: const TextStyle(fontFamily: 'bold'),
-            ),
-            subtitle: Text(language.name),
-            trailing: selected
-                ? const Icon(Icons.check_circle, color: ThemeProvider.appColor)
-                : null,
-            onTap: () async {
-              await controller.changeLanguage(language.code);
-              if (context.mounted) Navigator.pop(context);
-            },
           ),
+          title: language.nativeName.isNotEmpty
+              ? language.nativeName
+              : language.name,
+          subtitle: language.name,
+          onTap: () async {
+            await controller.changeLanguage(language.code);
+            if (context.mounted) Navigator.pop(context);
+          },
         );
       },
     );
@@ -424,25 +410,75 @@ class _SearchableCountryListState extends State<_SearchableCountryList> {
                   itemBuilder: (context, index) {
                     final country = filtered[index];
                     final selected = widget.selectedCode == country.code;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: const Icon(Icons.flag_outlined),
-                        title: Text(country.name),
-                        subtitle: country.countryCode.isNotEmpty
-                            ? Text(country.countryCode)
-                            : null,
-                        trailing: selected
-                            ? const Icon(Icons.check_circle,
-                                color: ThemeProvider.appColor)
-                            : null,
-                        onTap: () => widget.onSelect(country.code),
-                      ),
+                    return _LocaleOptionTile(
+                      selected: selected,
+                      leading: const Icon(Icons.flag_outlined,
+                          color: Colors.white),
+                      title: country.name,
+                      subtitle: country.countryCode.isNotEmpty
+                          ? country.countryCode
+                          : null,
+                      onTap: () => widget.onSelect(country.code),
                     );
                   },
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Dark/violet option row with white text (avoids black-on-black Cards).
+class _LocaleOptionTile extends StatelessWidget {
+  final bool selected;
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  const _LocaleOptionTile({
+    required this.selected,
+    required this.leading,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const violet = Color(0xFF8B5CF6);
+    const deepViolet = Color(0xFF5B21B6);
+    const card = Color(0xFF1A1A24);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: selected ? deepViolet : card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: selected ? violet : const Color(0xFF2A2A35),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: ListTile(
+        leading: leading,
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontFamily: 'medium',
+            color: Colors.white,
+          ),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle!,
+                style: const TextStyle(color: Color(0xFFB7B0C5)),
+              ),
+        trailing: selected
+            ? const Icon(Icons.check_circle, color: Colors.white)
+            : null,
+        onTap: onTap,
+      ),
     );
   }
 }

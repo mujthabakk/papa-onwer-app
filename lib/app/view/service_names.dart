@@ -27,7 +27,7 @@ class _ServiceNamesScreenState extends State<ServiceNamesScreen> {
     return GetBuilder<ServicesNamesController>(
       builder: (value) {
         return Scaffold(
-          backgroundColor: Colors.grey[50],
+          backgroundColor: ThemeProvider.backgroundColor,
           appBar: AppBar(
             backgroundColor: ThemeProvider.appColor,
             elevation: 0,

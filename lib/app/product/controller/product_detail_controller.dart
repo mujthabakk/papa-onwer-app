@@ -3,6 +3,7 @@ import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/api/products_parse.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/controller/create_products_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/controller/product_complete_history_controller.dart';
+import 'package:ultimate_salon_owner_flutter/app/product/models/cart_amount_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/models/product_history_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/models/products_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/view/product_complete_history.dart';
@@ -17,6 +18,8 @@ class ProductDetailController extends GetxController implements GetxService {
   ProductsModel product = ProductsModel();
   ProductVariant? selectedVariant;
   ProductHistoryBundle history = ProductHistoryBundle();
+  CartAmountModel cartAmount = CartAmountModel();
+  int previewQuantity = 1;
   String currencySide = AppConstants.defaultCurrencySide;
   String currencySymbol = AppConstants.defaultCurrencySymbol;
 
@@ -81,6 +84,26 @@ class ProductDetailController extends GetxController implements GetxService {
         : '$value$currencySymbol';
   }
 
+  String get deliveryText {
+    final fromCart = cartAmount.deliveryLabel.trim();
+    if (fromCart.isNotEmpty) return fromCart;
+    final fromProduct = product.deliveryLabel?.trim() ?? '';
+    if (fromProduct.isNotEmpty) return fromProduct;
+    final charge = cartAmount.deliveryCharge > 0
+        ? cartAmount.deliveryCharge
+        : (product.deliveryCharge ?? 0);
+    if (charge <= 0) return 'FREE';
+    return money(charge);
+  }
+
+  String? get freeDeliveryBanner {
+    final left = cartAmount.amountToFreeDelivery > 0
+        ? cartAmount.amountToFreeDelivery
+        : (product.amountToFreeDelivery ?? 0);
+    if (left <= 0) return null;
+    return 'Add ${money(left)} more to unlock free delivery.';
+  }
+
   void selectVariant(ProductVariant row) {
     final same = selectedVariant != null &&
         ((selectedVariant!.id != null && selectedVariant!.id == row.id) ||
@@ -89,10 +112,40 @@ class ProductDetailController extends GetxController implements GetxService {
     update();
   }
 
+  Future<void> changePreviewQuantity(int delta) async {
+    final next = previewQuantity + delta;
+    if (next < 1) return;
+    previewQuantity = next;
+    update();
+    await refreshCartAmount();
+  }
+
+  Future<void> refreshCartAmount() async {
+    if (product.id == null) return;
+    final response = await parser.cartAmount({
+      'id': product.id,
+      'quantity': previewQuantity,
+    });
+    if (response.statusCode == 200 && response.body is Map) {
+      cartAmount =
+          CartAmountModel.fromJson(Map<String, dynamic>.from(response.body));
+      product.deliveryCharge = cartAmount.deliveryCharge;
+      product.quantityAmount = cartAmount.quantityAmount;
+      product.totalAmount = cartAmount.totalAmount;
+      product.amountToFreeDelivery = cartAmount.amountToFreeDelivery;
+      product.freeDeliveryFrom = cartAmount.freeDeliveryFrom;
+      product.deliveryLabel = cartAmount.deliveryLabel;
+      product.deliveryFree = cartAmount.deliveryFree;
+      product.deliverySlabs = cartAmount.deliverySlabs;
+    }
+    update();
+  }
+
   Future<void> load(dynamic id) async {
     apiCalled = false;
+    previewQuantity = 1;
     update();
-    final response = await parser.getProductById(id);
+    final response = await parser.getProductById(id, quantity: previewQuantity);
     apiCalled = true;
     if (response.statusCode == 200) {
       final myMap = Map<String, dynamic>.from(response.body);
@@ -100,6 +153,7 @@ class ProductDetailController extends GetxController implements GetxService {
       if (data is Map) {
         product = ProductsModel.fromJson(Map<String, dynamic>.from(data));
         selectedVariant = null;
+        cartAmount = CartAmountModel.fromJson(Map<String, dynamic>.from(data));
       }
       final embedded = myMap['history'] ??
           myMap['sections'] ??
@@ -115,6 +169,8 @@ class ProductDetailController extends GetxController implements GetxService {
         });
       }
       await _loadHistory(id);
+      // Ensure slab values match current qty via cartAmount.
+      await refreshCartAmount();
     } else {
       ApiChecker.checkApi(response);
     }

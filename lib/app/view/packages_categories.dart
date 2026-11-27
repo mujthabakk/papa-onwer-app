@@ -19,7 +19,7 @@ class _PackagesCategoriesScreen extends State<PackagesCategoriesScreen> {
     return GetBuilder<PackagesCategoriesController>(
       builder: (value) {
         return Scaffold(
-          backgroundColor: Colors.grey[50],
+          backgroundColor: ThemeProvider.backgroundColor,
           appBar: _buildAppBar(value),
           body: value.apiCalled == false
               ? _buildSkeletonLoader()

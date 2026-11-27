@@ -22,7 +22,7 @@ class _ProfileCategoriesState extends State<ProfileCategoriesScreen> {
         return GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: Scaffold(
-            backgroundColor: const Color(0xFFF8F9FA),
+            backgroundColor: ThemeProvider.backgroundColor,
             body: value.apiCalled == false
                 ? const Center(
                     child: CircularProgressIndicator(
@@ -207,7 +207,7 @@ class _ProfileCategoriesState extends State<ProfileCategoriesScreen> {
                       // Content
                       SliverToBoxAdapter(
                         child: Container(
-                          color: const Color(0xFFF8F9FA),
+                          color: ThemeProvider.backgroundColor,
                           padding: const EdgeInsets.all(20),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

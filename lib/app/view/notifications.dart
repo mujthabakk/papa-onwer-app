@@ -145,7 +145,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   decoration: BoxDecoration(
                     color: notification.status == 'Unread'
                         ? ThemeProvider.appColor.withOpacity(0.05)
-                        : Colors.grey[50],
+                        : ThemeProvider.backgroundColor,
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(16),
                       topRight: Radius.circular(16),
@@ -270,7 +270,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: Colors.grey[50],
+                    color: ThemeProvider.backgroundColor,
                     borderRadius: const BorderRadius.only(
                       bottomLeft: Radius.circular(16),
                       bottomRight: Radius.circular(16),

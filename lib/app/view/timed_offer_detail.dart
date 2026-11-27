@@ -21,7 +21,7 @@ class TimedOfferDetailScreen extends StatelessWidget {
     return GetBuilder<TimedOffersController>(builder: (controller) {
       final current = controller.selectedCampaign ?? campaign;
       return Scaffold(
-        backgroundColor: Colors.grey[50],
+        backgroundColor: ThemeProvider.backgroundColor,
         appBar: AppBar(
           backgroundColor: Colors.black87,
           foregroundColor: Colors.white,
@@ -816,7 +816,7 @@ class _TimedOfferFormScreenState extends State<TimedOfferFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: ThemeProvider.backgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
@@ -1079,7 +1079,7 @@ class _TimedOfferFormScreenState extends State<TimedOfferFormScreen> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         filled: true,
-                        fillColor: Colors.grey[50],
+                        fillColor: ThemeProvider.backgroundColor,
                       ),
                       items: [
                         DropdownMenuItem(
@@ -1126,7 +1126,7 @@ class _TimedOfferFormScreenState extends State<TimedOfferFormScreen> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         filled: true,
-                        fillColor: Colors.grey[50],
+                        fillColor: ThemeProvider.backgroundColor,
                       ),
                     ),
                   ),
@@ -1294,7 +1294,7 @@ class _TimedOfferFormScreenState extends State<TimedOfferFormScreen> {
             borderSide: const BorderSide(color: Color(0xFF6C5CE7), width: 2),
           ),
           filled: true,
-          fillColor: readOnly ? Colors.grey[100] : Colors.grey[50],
+          fillColor: readOnly ? Colors.grey[100] : ThemeProvider.backgroundColor,
         ),
       ),
     );
@@ -1375,7 +1375,7 @@ class _TimedOfferFormScreenState extends State<TimedOfferFormScreen> {
                       const BorderSide(color: Color(0xFF6C5CE7), width: 2),
                 ),
                 filled: true,
-                fillColor: Colors.grey[50],
+                fillColor: ThemeProvider.backgroundColor,
               ),
               child: empty
                   ? const SizedBox(height: 20)
@@ -1445,7 +1445,7 @@ class _TimedOfferFormScreenState extends State<TimedOfferFormScreen> {
         borderSide: const BorderSide(color: Color(0xFF6C5CE7), width: 2),
       ),
       filled: true,
-      fillColor: Colors.grey[50],
+      fillColor: ThemeProvider.backgroundColor,
     );
   }
 

@@ -1,16 +1,15 @@
 buildscript {
-    val kotlin_version by extra("2.1.0")
+    val kotlin_version by extra("2.4.20")
 
     repositories {
         google()
         mavenCentral()
-        jcenter()
     }
 
     dependencies {
-        classpath("com.android.tools.build:gradle:8.1.4")
+        classpath("com.android.tools.build:gradle:9.1.1")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
-        classpath("com.google.gms:google-services:4.3.13")
+        classpath("com.google.gms:google-services:4.4.2")
     }
 }
 
@@ -18,7 +17,6 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        jcenter()
     }
 }
 
@@ -30,6 +28,18 @@ rootProject.layout.buildDirectory.set(newBuildDir)
 subprojects {
     val newSubprojectBuildDir = newBuildDir.dir(project.name)
     project.layout.buildDirectory.set(newSubprojectBuildDir)
+}
+
+// fluttertoast 8.x hard-codes compileSdk 33, which its AndroidX deps reject.
+// Force a newer compileSdk until the package is upgraded.
+subprojects {
+    if (name == "fluttertoast") {
+        afterEvaluate {
+            extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
+                compileSdk = 36
+            }
+        }
+    }
 }
 
 subprojects {

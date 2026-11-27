@@ -55,10 +55,29 @@ class AppNetImage extends StatelessWidget {
         );
     if (url == null) return fallback;
 
-    return FadeInImage(
-      image: NetworkImage(url),
-      placeholder: const AssetImage('assets/images/placeholder.jpeg'),
-      imageErrorBuilder: (_, __, ___) {
+    return Image.network(
+      url,
+      key: ValueKey(url),
+      fit: fit,
+      width: width,
+      height: height,
+      gaplessPlayback: true,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return placeholder ??
+            Container(
+              width: width,
+              height: height,
+              color: const Color(0xFFF3F4F6),
+              alignment: Alignment.center,
+              child: const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            );
+      },
+      errorBuilder: (_, __, ___) {
         return placeholder ??
             Image.asset(
               errorAsset,
@@ -67,9 +86,6 @@ class AppNetImage extends StatelessWidget {
               height: height,
             );
       },
-      fit: fit,
-      width: width,
-      height: height,
     );
   }
 }

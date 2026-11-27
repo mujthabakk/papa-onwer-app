@@ -492,6 +492,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
           '${'Stock'.tr}: ${product.stockAvailable ?? product.stockQty ?? product.inStock ?? 0}',
           style: TextStyle(fontFamily: 'regular', fontSize: 12, color: Colors.grey[600]),
         ),
+        const SizedBox(height: 2),
+        Text(
+          (product.deliveryLabel?.trim().isNotEmpty ?? false)
+              ? '${'Delivery'.tr}: ${product.deliveryLabel}'
+              : 'Delivery by order value'.tr,
+          style: TextStyle(fontFamily: 'regular', fontSize: 12, color: Colors.grey[600]),
+        ),
         const SizedBox(height: 4),
         _buildStatusChip(product.status),
       ],

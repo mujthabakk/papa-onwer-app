@@ -20,6 +20,11 @@ class AdsPublishParser {
     return apiService.postPrivate(AppConstants.partnerAdsCreate, body, token);
   }
 
+  /// position: 0 = Home page, 1 = Search page (same as the create body).
+  Future<Response> getAdPlans(dynamic body) async {
+    return apiService.postPrivate(AppConstants.getAdPlans, body, token);
+  }
+
   int? getCityId() {
     final cid = sharedPreferencesManager.getString('cid') ??
         sharedPreferencesManager.getString('city_id');
