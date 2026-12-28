@@ -75,10 +75,9 @@ class MainBinding extends Bindings {
   @override
   Future<void> dependencies() async {
     final sharedPref = await SharedPreferences.getInstance();
-    Get.put(
-      SharedPreferencesManager(sharedPreferences: sharedPref),
-      permanent: true,
-    );
+    final prefs = SharedPreferencesManager(sharedPreferences: sharedPref);
+    await prefs.loadToken();
+    Get.put(prefs, permanent: true);
 
     Get.lazyPut(() => ApiService(
           appBaseUrl: Environments.apiBaseURL,

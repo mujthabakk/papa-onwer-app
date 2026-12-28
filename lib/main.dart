@@ -46,6 +46,10 @@ Future<void> initializeAdapty() async {
 }
 
 void main() {
+  if (kReleaseMode) {
+    // Requests and answers hold personal data. Keep them out of device logs.
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const AppStarter());
 }
