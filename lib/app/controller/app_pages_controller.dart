@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/parse/app_pages_parse.dart';
@@ -23,17 +24,24 @@ class AppPagesController extends GetxController implements GetxService {
   }
 
   Future<void> getContent() async {
-    Response response = await parser.getContentById(pageId);
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      if (body['content'] != '' && body['content'] != null) {
-        content = body['content'];
+    try {
+      Response response = await parser.getContentById(pageId);
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        dynamic body = myMap["data"];
+        if (body['content'] != '' && body['content'] != null) {
+          content = body['content'];
+        }
+        update();
+      } else {
+        ApiChecker.checkApi(response);
+        update();
       }
-      update();
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
       update();
     }
   }

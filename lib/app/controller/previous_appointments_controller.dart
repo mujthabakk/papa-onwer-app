@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -45,26 +46,33 @@ class PreviousAppointmentController extends GetxController {
 
   Future<void> getAppointmentHistory(
       int uid, int salonId, int freelancerId) async {
-    apiCalled = true;
-    update(); // Notify UI to show the loading indicator
-    var response = await parser.getPreviousAppointmentDetails(
-        {"uid": uid, "salon_id": salonId, "freelancer_id": freelancerId});
-    apiCalled = false;
-    if (response.statusCode == 200) {
-      debugPrint(response.bodyString);
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _previousAppointmentInfo = [];
-      body.forEach((element) {
-        PreviousAppointmentModel salon =
-            PreviousAppointmentModel.fromJson(element);
-        _previousAppointmentInfo.add(salon);
-      });
-      _previousAppointmentInfo = _previousAppointmentInfo.reversed.toList();
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      apiCalled = true;
+      update(); // Notify UI to show the loading indicator
+      var response = await parser.getPreviousAppointmentDetails(
+          {"uid": uid, "salon_id": salonId, "freelancer_id": freelancerId});
+      apiCalled = false;
+      if (response.isSuccess) {
+        debugPrint(response.bodyString);
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _previousAppointmentInfo = [];
+        ApiService.asMapList(body).forEach((element) {
+          PreviousAppointmentModel salon =
+              PreviousAppointmentModel.fromJson(element);
+          _previousAppointmentInfo.add(salon);
+        });
+        _previousAppointmentInfo = _previousAppointmentInfo.reversed.toList();
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update(); // Notify UI to update after data is loaded
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update(); // Notify UI to update after data is loaded
   }
 
   // void onBack() {

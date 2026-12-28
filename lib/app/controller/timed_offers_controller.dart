@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -35,8 +36,8 @@ class TimedOffersController extends GetxController implements GetxService {
     isLoading.value = true;
     try {
       final response = await parser.getPartnerCampaigns();
-      if (response.statusCode == 200 && response.body['data'] is List) {
-        campaigns.value = (response.body['data'] as List)
+      if (response.isSuccess && response.jsonMap['data'] is List) {
+        campaigns.value = (response.jsonMap['data'] as List)
             .whereType<Map>()
             .map((item) =>
                 TimedCampaignModel.fromJson(Map<String, dynamic>.from(item)))
@@ -65,8 +66,8 @@ class TimedOffersController extends GetxController implements GetxService {
     loadingServices.value = true;
     try {
       final response = await parser.getPartnerServices();
-      if (response.statusCode == 200 && response.body is Map) {
-        final body = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess && response.body is Map) {
+        final body = response.jsonMap;
         final code = body['currencyCode']?.toString() ??
             body['currency']?.toString();
         final symbol = body['currencySymbol']?.toString();
@@ -108,8 +109,8 @@ class TimedOffersController extends GetxController implements GetxService {
     update();
     try {
       final response = await parser.getPartnerItems(campaignId);
-      if (response.statusCode == 200 && response.body is Map) {
-        final body = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess && response.body is Map) {
+        final body = response.jsonMap;
         _applyPartnerOfferFromBody(body, campaignId);
         final data = body['data'];
         if (data is List) {
@@ -226,7 +227,7 @@ class TimedOffersController extends GetxController implements GetxService {
   Future<void> _loadPartnerOfferList(int campaignId) async {
     try {
       final response = await parser.getPartnerOffer(campaignId: campaignId);
-      if (response.statusCode != 200 || response.body is! Map) return;
+      if (!response.isSuccess || response.body is! Map) return;
       final data = (response.body as Map)['data'];
       if (data is! List) return;
       final maps = data
@@ -455,8 +456,8 @@ class TimedOffersController extends GetxController implements GetxService {
     return _withLoader(() async {
       final response =
           await parser.partnerCreate(_offerBody(offer), image: image);
-      if (response.statusCode == 200 && response.body['success'] == true) {
-        _applyOfferResponse(response.body['data']);
+      if (response.isSuccess && response.jsonMap['success'] == true) {
+        _applyOfferResponse(response.jsonMap['data']);
         await fetchCampaigns();
         await fetchCampaignItems(offer.campaignId);
         return true;
@@ -476,8 +477,8 @@ class TimedOffersController extends GetxController implements GetxService {
         _offerBody(offer, includeServices: includeServices),
         image: image,
       );
-      if (response.statusCode == 200 && response.body['success'] == true) {
-        _applyOfferResponse(response.body['data']);
+      if (response.isSuccess && response.jsonMap['success'] == true) {
+        _applyOfferResponse(response.jsonMap['data']);
         await fetchCampaigns();
         await fetchCampaignItems(offer.campaignId);
         return true;
@@ -494,7 +495,7 @@ class TimedOffersController extends GetxController implements GetxService {
       "campaign_id": campaign.id,
       "status": nextStatus,
     });
-    if (response.statusCode == 200 && response.body['success'] == true) {
+    if (response.isSuccess && response.jsonMap['success'] == true) {
       final index = campaigns.indexWhere((item) => item.id == campaign.id);
       if (index != -1) {
         campaigns[index] = campaign.copyWith(status: nextStatus);
@@ -523,7 +524,7 @@ class TimedOffersController extends GetxController implements GetxService {
         if (stock != null) "stock": stock,
       };
       final response = await parser.updateItem(body);
-      if (response.statusCode == 200 && response.body['success'] == true) {
+      if (response.isSuccess && response.jsonMap['success'] == true) {
         successToast('Item updated');
         if (selectedCampaign != null) {
           await fetchCampaignItems(selectedCampaign!.id);
@@ -541,7 +542,7 @@ class TimedOffersController extends GetxController implements GetxService {
         "id": itemId,
         "uid": parser.uid,
       });
-      if (response.statusCode == 200 && response.body['success'] == true) {
+      if (response.isSuccess && response.jsonMap['success'] == true) {
         campaignItems.removeWhere((item) => item.id == itemId);
         if (selectedCampaign != null) {
           selectedCampaign = selectedCampaign!

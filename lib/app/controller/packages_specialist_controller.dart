@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -27,7 +28,8 @@ class PackagesSpecialistController extends GetxController
     if (Get.arguments[0] != null && Get.arguments[0] != '') {
       var ids = Get.arguments[0].toString(); // 1,2,3,4;
       ids.split(',').forEach((element) {
-        selectedSpecialist.add(int.parse(element));
+        final specialistId = int.tryParse(element.trim());
+        if (specialistId != null) selectedSpecialist.add(specialistId);
       });
     }
     if (Get.arguments[1] != null && Get.arguments[1] != '') {
@@ -36,28 +38,35 @@ class PackagesSpecialistController extends GetxController
   }
 
   Future<void> getBySalonId() async {
-    var response = await parser.getBySalonId({
-      "id": parser.sharedPreferencesManager.getString('uid'),
-    });
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _salonList = [];
-      body.forEach((element) {
-        SalonModel salon = SalonModel.fromJson(element);
-        // Only add salons with status != 0
-        if (salon.status != 0) {
-          var index = selectedSpecialist.indexOf(salon.id as int);
-          salon.isChecked = index >= 0;
-          _salonList.add(salon);
-        }
+    try {
+      var response = await parser.getBySalonId({
+        "id": parser.sharedPreferencesManager.getString('uid'),
       });
-      debugPrint(response.bodyString.toString());
-    } else {
-      ApiChecker.checkApi(response);
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _salonList = [];
+        ApiService.asMapList(body).forEach((element) {
+          SalonModel salon = SalonModel.fromJson(element);
+          // Only add salons with status != 0
+          if (salon.status != 0) {
+            var index = selectedSpecialist.indexOf(salon.id as int);
+            salon.isChecked = index >= 0;
+            _salonList.add(salon);
+          }
+        });
+        debugPrint(response.bodyString.toString());
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void updateStatus(bool status, int id) {

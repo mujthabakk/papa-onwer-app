@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -296,7 +297,7 @@ class AddServicesController extends GetxController implements GetxService {
     if (Get.isDialogOpen == true) {
       Get.back();
     }
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint(response.bodyString);
       if (Get.isRegistered<ServicesController>()) {
         Get.find<ServicesController>().getServices();
@@ -319,34 +320,41 @@ class AddServicesController extends GetxController implements GetxService {
   }
 
   Future<void> getServiceById() async {
-    var response = await parser.getServiceByID({"id": serviceId});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      debugPrint(body.toString());
-      cover = body['cover'];
-      selectedCategoryId = body['cate_id'].toString();
-      selectedServiceName = body['name'];
-      selectedServicesId = body['service_id'].toString();
-      selectedType = body['gender'];
-      selectedCategoryName = body['web_cates_data']['name'].toString();
-      durationTextEditor.text = body['duration'].toString();
-      applyDurationFromApi(body['duration']);
-      priceTextEditor.text = body['price'].toString();
-      discountTextEditor.text = body['discount'].toString();
-      offTextEditor.text = body['off'].toString();
-      descriptionsTextEditor.text = body['descriptions'];
-      selectedStatus = body['status'];
-      var imgs = jsonDecode(body['images']);
-      gallery = [];
-      imgs.forEach((element) {
-        gallery.add(element.toString());
-      });
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      var response = await parser.getServiceByID({"id": serviceId});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        debugPrint(body.toString());
+        cover = body['cover'];
+        selectedCategoryId = body['cate_id'].toString();
+        selectedServiceName = body['name'];
+        selectedServicesId = body['service_id'].toString();
+        selectedType = body['gender'];
+        selectedCategoryName = body['web_cates_data']['name'].toString();
+        durationTextEditor.text = body['duration'].toString();
+        applyDurationFromApi(body['duration']);
+        priceTextEditor.text = body['price'].toString();
+        discountTextEditor.text = body['discount'].toString();
+        offTextEditor.text = body['off'].toString();
+        descriptionsTextEditor.text = body['descriptions'];
+        selectedStatus = body['status'];
+        var imgs = ApiService.asList(body['images']);
+        gallery = [];
+        imgs.forEach((element) {
+          gallery.add(element.toString());
+        });
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   Future<void> onUpdateService() async {
@@ -411,7 +419,7 @@ class AddServicesController extends GetxController implements GetxService {
     if (Get.isDialogOpen == true) {
       Get.back();
     }
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint(response.bodyString);
       if (Get.isRegistered<ServicesController>()) {
         Get.find<ServicesController>().getServices();
@@ -496,10 +504,10 @@ class AddServicesController extends GetxController implements GetxService {
       if (Get.isDialogOpen == true) {
         Get.back();
       }
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             cover = body['image_name'];
             debugPrint(cover);
@@ -546,10 +554,10 @@ class AddServicesController extends GetxController implements GetxService {
       if (Get.isDialogOpen == true) {
         Get.back();
       }
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             gallery[index] = body['image_name'];
             update();

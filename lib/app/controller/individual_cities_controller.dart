@@ -1,4 +1,5 @@
 /*Papabear*/
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -30,21 +31,28 @@ class IndividualCitiesController extends GetxController implements GetxService {
   }
 
   Future<void> getAllCities() async {
-    var response = await parser.getAllCities();
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _cityList = [];
-      body.forEach((data) {
-        CityModal cities = CityModal.fromJson(data);
-        _cityList.add(cities);
-      });
-      debugPrint(cityList.length.toString());
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      var response = await parser.getAllCities();
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _cityList = [];
+        ApiService.asMapList(body).forEach((data) {
+          CityModal cities = CityModal.fromJson(data);
+          _cityList.add(cities);
+        });
+        debugPrint(cityList.length.toString());
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void saveCities(String id) {
@@ -63,7 +71,7 @@ class IndividualCitiesController extends GetxController implements GetxService {
     }
     Response response = await parser.updateCities(selectedCities);
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       Get.find<IndividualProfileController>().getCateById();
       debugPrint(selectedCitiesName);
       successToast('City Updated');

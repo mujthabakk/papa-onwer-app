@@ -169,7 +169,7 @@ class _HolidayScreenState extends State<HolidayScreen> {
       onTap: (CalendarTapDetails details) {
         if (details.targetElement == CalendarElement.calendarCell) {
           int status = _hasEventOnDate(details.date!, events) ? 0 : 1;
-          print('status $status');
+          debugPrint('status $status');
           _showMarkHolidayDialog(details.date!, status, hcontroller);
         }
       },

@@ -30,11 +30,8 @@ class ProductOrderDetailsParse {
   }
 
   Future<Response> getTracking(var body) async {
-    final res = await apiService.postPrivate(
-        AppConstants.productOrderGetTracking, body, token);
-    if (res.statusCode == 200) return res;
     return apiService.postPrivate(
-        AppConstants.productOrderGetTrackingDetails, body, token);
+        AppConstants.productOrderGetTracking, body, token);
   }
 
   Future<Response> updateStatus(var body) async {

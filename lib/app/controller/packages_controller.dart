@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -30,32 +31,39 @@ class PackagesController extends GetxController implements GetxService {
   }
 
   Future<void> getByPackagesId() async {
-    var response = await parser.getPackagesById(
-        {"id": parser.sharedPreferencesManager.getString('uid')});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _packagesList = [];
-      body.forEach((element) {
-        PackagesModel packages = PackagesModel.fromJson(element);
-        _packagesList.add(packages);
-        debugPrint(response.bodyString.toString());
-      });
+    try {
+      var response = await parser.getPackagesById(
+          {"id": parser.sharedPreferencesManager.getString('uid')});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _packagesList = [];
+        ApiService.asMapList(body).forEach((element) {
+          PackagesModel packages = PackagesModel.fromJson(element);
+          _packagesList.add(packages);
+          debugPrint(response.bodyString.toString());
+        });
 
-      // Reverse the list to show newest/latest items first
-      _packagesList = _packagesList.reversed.toList();
-    } else {
-      ApiChecker.checkApi(response);
+        // Reverse the list to show newest/latest items first
+        _packagesList = _packagesList.reversed.toList();
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void onDestroy(int id) async {
     var param = {"id": id};
     debugPrint('id ---> $id');
     var response = await parser.packagesDestroy(param);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       getByPackagesId();
       showToast('item remove successfully');
     } else {
@@ -67,7 +75,7 @@ class PackagesController extends GetxController implements GetxService {
   Future<void> updateStatus(int id, int status) async {
     var body = {"status": status == 1 ? 0 : 1, "id": id};
     var response = await parser.onUpdatePackages(body);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint(response.bodyString);
       successToast('Updated');
       getByPackagesId();

@@ -1,5 +1,6 @@
 /*Papabear*/
 import 'dart:math';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
@@ -40,8 +41,8 @@ class HolidayController extends GetxController implements GetxService {
     apiCalled = true;
     _list = [];
     events = [];
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
       List<dynamic> body = myMap["data"];
       for (var element in body) {
         try {
@@ -98,7 +99,7 @@ class HolidayController extends GetxController implements GetxService {
     Response response = await parser.markHoliday(date, status);
     Get.back();
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       //onBack();
       successToast('Holiday Marked Successfully');
       getHolidays();

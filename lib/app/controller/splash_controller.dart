@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -70,7 +71,7 @@ class SplashController extends GetxController implements GetxService {
               final token = await messaging.getToken();
               if (token != null && token.isNotEmpty) {
                 parser.saveDeviceToken(token);
-                debugPrint('FCM token saved after delayed APNS: $token');
+                debugPrint('FCM token saved after delayed APNS');
               }
             } catch (e) {
               debugPrint('Delayed FCM token fetch failed: $e');
@@ -83,7 +84,7 @@ class SplashController extends GetxController implements GetxService {
 
       final token = await messaging.getToken();
       if (token != null && token.isNotEmpty) {
-        debugPrint('FCM token: $token');
+        debugPrint('FCM token ready');
         parser.saveDeviceToken(token);
       }
     } catch (e) {
@@ -96,25 +97,34 @@ class SplashController extends GetxController implements GetxService {
     return parser.initAppSettings();
   }
 
+  /// Never throws: the splash screen must always be able to route on.
   Future<bool> getConfigData() async {
+    try {
+      return await _loadConfig();
+    } catch (e, stack) {
+      if (kDebugMode) debugPrint('App settings could not be read: $e\n$stack');
+      return false;
+    }
+  }
+
+  Future<bool> _loadConfig() async {
     final lang = Get.isRegistered<LocaleController>()
         ? Get.find<LocaleController>().languageCode
         : parser.getLanguagesCode();
     Response response = await parser.getAppSettings(lang: lang);
-    print(response.body);
     bool isSuccess = false;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['data'] != null) {
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
+      if (myMap['data'] is Map) {
         dynamic body = myMap["data"];
         // Settings alone are enough — support may be missing from API.
-        if (body['settings'] != null) {
+        if (body['settings'] is Map) {
           SettingsModel appSettingsInfo =
               SettingsModel.fromJson(body['settings']);
 
           _settingsModel = appSettingsInfo;
 
-          SupportModel supportModelInfo = body['support'] != null
+          SupportModel supportModelInfo = body['support'] is Map
               ? SupportModel.fromJson(body['support'])
               : SupportModel(id: 0, firstName: 'Support', lastName: '');
           _supportModel = supportModelInfo;
@@ -147,8 +157,7 @@ class SplashController extends GetxController implements GetxService {
         }
       }
     } else {
-      print(response.body);
-      ApiChecker.checkApi(response);
+        ApiChecker.checkApi(response);
       isSuccess = false;
     }
     update();

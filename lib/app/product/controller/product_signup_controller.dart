@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_otp_text_field/flutter_otp_text_field.dart';
 import 'package:geolocator/geolocator.dart';
@@ -106,43 +107,50 @@ class ProductSignupController extends GetxController implements GetxService {
   }
 
   Future<void> loadCountries() async {
-    String country = 'IN';
-    String lang = 'en';
-    if (Get.isRegistered<LocaleController>()) {
-      final locale = Get.find<LocaleController>();
-      if (locale.countryCode.isNotEmpty) country = locale.countryCode;
-      if (locale.languageCode.isNotEmpty) lang = locale.languageCode;
-    }
-    final response =
-        await parser.getActiveCountries(country: country, lang: lang);
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(response.body);
-      countries = [];
-      final seen = <String>{};
-      for (final data in _listOf(myMap, ['countries', 'data'])) {
-        if (data is! Map) continue;
-        final parsed =
-            SignupCountryModel.fromJson(Map<String, dynamic>.from(data));
-        final key =
-            parsed.countryCode.isNotEmpty ? parsed.countryCode : parsed.code;
-        if (key.isEmpty || seen.contains(key)) continue;
-        seen.add(key);
-        countries.add(parsed);
+    try {
+      String country = 'IN';
+      String lang = 'en';
+      if (Get.isRegistered<LocaleController>()) {
+        final locale = Get.find<LocaleController>();
+        if (locale.countryCode.isNotEmpty) country = locale.countryCode;
+        if (locale.languageCode.isNotEmpty) lang = locale.languageCode;
       }
-      if (selectedCountry == null && countries.isNotEmpty) {
-        var match = countries.first;
-        if (Get.isRegistered<LocaleController>()) {
-          final code = Get.find<LocaleController>().countryCode.toUpperCase();
-          final found = countries.where((c) =>
-              c.code.toUpperCase() == code || c.isoCode.toUpperCase() == code);
-          if (found.isNotEmpty) match = found.first;
+      final response =
+          await parser.getActiveCountries(country: country, lang: lang);
+      apiCalled = true;
+      if (response.isSuccess) {
+        final myMap = response.jsonMap;
+        countries = [];
+        final seen = <String>{};
+        for (final data in _listOf(myMap, ['countries', 'data'])) {
+          if (data is! Map) continue;
+          final parsed =
+              SignupCountryModel.fromJson(Map<String, dynamic>.from(data));
+          final key =
+              parsed.countryCode.isNotEmpty ? parsed.countryCode : parsed.code;
+          if (key.isEmpty || seen.contains(key)) continue;
+          seen.add(key);
+          countries.add(parsed);
         }
-        await onCountryChanged(match);
-        return;
+        if (selectedCountry == null && countries.isNotEmpty) {
+          var match = countries.first;
+          if (Get.isRegistered<LocaleController>()) {
+            final code = Get.find<LocaleController>().countryCode.toUpperCase();
+            final found = countries.where((c) =>
+                c.code.toUpperCase() == code || c.isoCode.toUpperCase() == code);
+            if (found.isNotEmpty) match = found.first;
+          }
+          await onCountryChanged(match);
+          return;
+        }
       }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   Future<void> onCountryChanged(SignupCountryModel country) async {
@@ -164,8 +172,8 @@ class ProductSignupController extends GetxController implements GetxService {
     final code = selectedCountry?.code ?? 'IN';
     final response = await parser.getActiveStates(code);
     states = [];
-    if (response.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      final myMap = response.jsonMap;
       for (final data in _listOf(myMap, ['states', 'data'])) {
         if (data is! Map) continue;
         final parsed =
@@ -193,8 +201,8 @@ class ProductSignupController extends GetxController implements GetxService {
     final response =
         await parser.getActiveCities(code, stateId: selectedState?.id);
     cities = [];
-    if (response.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      final myMap = response.jsonMap;
       for (final data in _listOf(myMap, ['cities', 'data'])) {
         if (data is! Map) continue;
         try {
@@ -230,10 +238,10 @@ class ProductSignupController extends GetxController implements GetxService {
     _showLoader();
     final response = await parser.uploadImage(picked);
     _closeLoader();
-    if (response.statusCode == 200 &&
-        response.body['data'] != null &&
-        response.body['data'] != '') {
-      final body = response.body['data'];
+    if (response.isSuccess &&
+        response.jsonMap['data'] != null &&
+        response.jsonMap['data'] != '') {
+      final body = response.jsonMap['data'];
       final name = body['image_name']?.toString() ?? '';
       if (name.isEmpty) return;
       if (type == 1) {
@@ -310,7 +318,7 @@ class ProductSignupController extends GetxController implements GetxService {
       'country_code': countryCode.replaceAll('+', ''),
       'mobile': mobile.text.trim(),
     });
-    if (phoneRes.statusCode != 200) {
+    if (!phoneRes.isSuccess) {
       _closeLoader();
       _showApiError(phoneRes);
       return;
@@ -318,8 +326,8 @@ class ProductSignupController extends GetxController implements GetxService {
 
     final emailRes = await parser.verifyEmail({'email': email.text.trim()});
     _closeLoader();
-    if (emailRes.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(emailRes.body);
+    if (emailRes.isSuccess) {
+      final myMap = emailRes.jsonMap;
       smsId = int.tryParse(myMap['otp_id']?.toString() ?? '') ?? smsId;
       _openOtpModal();
       return;
@@ -424,7 +432,7 @@ class ProductSignupController extends GetxController implements GetxService {
       'otp': otpCode,
       'email': email.text.trim(),
     });
-    if (otpRes.statusCode != 200) {
+    if (!otpRes.isSuccess) {
       _closeLoader();
       _showApiError(otpRes);
       return;
@@ -470,7 +478,7 @@ class ProductSignupController extends GetxController implements GetxService {
     while (Get.isDialogOpen == true) {
       Get.back();
     }
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       Get.offAllNamed(AppRouter.getInitialRoute());
       Future.delayed(const Duration(milliseconds: 350), () {
         Get.dialog(
@@ -510,7 +518,7 @@ class ProductSignupController extends GetxController implements GetxService {
 
   void _showApiError(Response response) {
     try {
-      final myMap = Map<String, dynamic>.from(response.body);
+      final myMap = response.jsonMap;
       final message =
           (myMap['error'] ?? myMap['message'] ?? 'Something went wrong').toString();
       showToast(message.tr);

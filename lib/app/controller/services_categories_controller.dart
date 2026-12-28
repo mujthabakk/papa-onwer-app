@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -32,41 +33,48 @@ class ServicesCategoriesController extends GetxController
   }
 
   Future<void> getSelectedCategories() async {
-    if (userType == true) {
-      debugPrint('For Salon');
-      var response = await parser.selectCategories(
-          {"id": parser.sharedPreferencesManager.getString('uid')});
-      apiCalled = true;
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        var body = myMap['data'];
-        _serviceList = [];
-        body.forEach((data) {
-          AddProfileModel services = AddProfileModel.fromJson(data);
-          _serviceList.add(services);
-        });
-        debugPrint(serviceList.length.toString());
+    try {
+      if (userType == true) {
+        debugPrint('For Salon');
+        var response = await parser.selectCategories(
+            {"id": parser.sharedPreferencesManager.getString('uid')});
+        apiCalled = true;
+        if (response.isSuccess) {
+          Map<String, dynamic> myMap = response.jsonMap;
+          var body = myMap['data'];
+          _serviceList = [];
+          ApiService.asMapList(body).forEach((data) {
+            AddProfileModel services = AddProfileModel.fromJson(data);
+            _serviceList.add(services);
+          });
+          debugPrint(serviceList.length.toString());
+        } else {
+          ApiChecker.checkApi(response);
+        }
+        update();
       } else {
-        ApiChecker.checkApi(response);
+        debugPrint('For Individual');
+        var response = await parser.individualCategories(
+            {"id": parser.sharedPreferencesManager.getString('uid')});
+        apiCalled = true;
+        if (response.isSuccess) {
+          Map<String, dynamic> myMap = response.jsonMap;
+          var body = myMap['data'];
+          _serviceList = [];
+          ApiService.asMapList(body).forEach((data) {
+            AddProfileModel services = AddProfileModel.fromJson(data);
+            _serviceList.add(services);
+          });
+          debugPrint(serviceList.length.toString());
+        } else {
+          ApiChecker.checkApi(response);
+        }
+        update();
       }
-      update();
-    } else {
-      debugPrint('For Individual');
-      var response = await parser.individualCategories(
-          {"id": parser.sharedPreferencesManager.getString('uid')});
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
       apiCalled = true;
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        var body = myMap['data'];
-        _serviceList = [];
-        body.forEach((data) {
-          AddProfileModel services = AddProfileModel.fromJson(data);
-          _serviceList.add(services);
-        });
-        debugPrint(serviceList.length.toString());
-      } else {
-        ApiChecker.checkApi(response);
-      }
       update();
     }
   }

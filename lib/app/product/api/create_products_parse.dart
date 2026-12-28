@@ -23,11 +23,8 @@ class CreateProductsParser {
   }
 
   Future<Response> uploadImage(XFile data) async {
-    Response last = await apiService
+    return apiService
         .uploadFiles(AppConstants.uploadImage, [MultipartBody('image', data)]);
-    if (last.statusCode == 200) return last;
-    return apiService.uploadFiles(
-        AppConstants.productsUploadImages, [MultipartBody('images[]', data)]);
   }
 
   String getFreelancerId() {
@@ -60,35 +57,15 @@ class CreateProductsParser {
   }
 
   Future<Response> getForm() async {
-    final post = await apiService.postPrivate(
-        AppConstants.productsGetForm, {}, token);
-    if (post.statusCode == 200) return post;
-    return apiService.getPrivate(AppConstants.productsGetForm, token);
+    return apiService.postPrivate(AppConstants.productsGetForm, {}, token);
   }
 
   Future<Response> getPaymentMethods() async {
-    final post = await apiService.postPrivate(
+    return apiService.postPrivate(
         AppConstants.productsGetPaymentMethods, {}, token);
-    if (post.statusCode == 200) return post;
-    return apiService.getPrivate(AppConstants.productsGetPaymentMethods, token);
   }
 
   Future<Response> getMeasurements() async {
-    // PDF: units/getAll then product_measurements/getAll for Unit dropdown.
-    Response last =
-        await apiService.postPrivate(AppConstants.unitsGetAll, {}, token);
-    if (last.statusCode == 200) return last;
-    last = await apiService.getPrivate(AppConstants.unitsGetAll, token);
-    if (last.statusCode == 200) return last;
-    last = await apiService.postPrivate(
-        AppConstants.productMeasurementsGetAll, {}, token);
-    if (last.statusCode == 200) return last;
-    last = await apiService.getPrivate(
-        AppConstants.productMeasurementsGetAll, token);
-    if (last.statusCode == 200) return last;
-    last =
-        await apiService.postPrivate(AppConstants.productsGetUnits, {}, token);
-    if (last.statusCode == 200) return last;
-    return apiService.getPrivate(AppConstants.productsGetUnits, token);
+    return apiService.postPrivate(AppConstants.unitsGetAll, {}, token);
   }
 }

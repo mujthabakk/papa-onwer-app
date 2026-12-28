@@ -1563,18 +1563,36 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         return;
       }
 
+      final discount = int.tryParse(discountController.text.trim());
+      final upto = int.tryParse(uptoController.text.trim());
+      final maxUsage = int.tryParse(maxUsageController.text.trim());
+      final minCartValue = int.tryParse(minCartValueController.text.trim());
+      if (discount == null ||
+          upto == null ||
+          maxUsage == null ||
+          minCartValue == null) {
+        Get.snackbar(
+          'Error'.tr,
+          'Please enter whole numbers only'.tr,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return;
+      }
+
       final offer = CouponModel(
         id: widget.coupon?.id ?? 0,
         name: nameController.text,
         shortDescription: descriptionController.text,
         code: codeController.text,
         type: selectedType,
-        discount: int.parse(discountController.text),
-        upto: int.parse(uptoController.text),
+        discount: discount,
+        upto: upto,
         startDate: startDateController.text,
         expire: expireController.text,
-        maxUsage: int.parse(maxUsageController.text),
-        minCartValue: int.parse(minCartValueController.text),
+        maxUsage: maxUsage,
+        minCartValue: minCartValue,
         status: widget.coupon?.status ?? 1,
         applyAllServices: applyAllServices,
         serviceIds: applyAllServices ? const [] : selectedServiceIds.toList(),

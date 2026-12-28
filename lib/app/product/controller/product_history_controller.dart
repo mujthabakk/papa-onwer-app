@@ -208,6 +208,7 @@
 /*Papabear*/
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/models/products_order_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/api/history_parse.dart';
@@ -531,8 +532,8 @@ class HistoryController extends GetxController
   Future<void> _loadComboOrders() async {
     try {
       final response = await parser.getComboOrders();
-      if (response.statusCode == 200 && response.body is Map) {
-        _applyComboOrders(Map<String, dynamic>.from(response.body));
+      if (response.isSuccess && response.body is Map) {
+        _applyComboOrders(response.jsonMap);
       }
     } catch (e) {
       debugPrint('getComboOrders: $e');
@@ -542,9 +543,9 @@ class HistoryController extends GetxController
   Future<void> getIndividualOrdersList() async {
     try {
       Response response = await parser.getIndividualOrdersList();
-      if (response.statusCode == 200 && response.body is Map) {
-        _applyOrders(Map<String, dynamic>.from(response.body));
-      } else if (response.statusCode != 200) {
+      if (response.isSuccess && response.body is Map) {
+        _applyOrders(response.jsonMap);
+      } else if (!response.isSuccess) {
         ApiChecker.checkApi(response);
       }
       await _loadComboOrders();
@@ -560,9 +561,9 @@ class HistoryController extends GetxController
     try {
       Response response = await parser.getSalonList();
       debugPrint(response.bodyString);
-      if (response.statusCode == 200 && response.body is Map) {
-        _applyOrders(Map<String, dynamic>.from(response.body));
-      } else if (response.statusCode != 200) {
+      if (response.isSuccess && response.body is Map) {
+        _applyOrders(response.jsonMap);
+      } else if (!response.isSuccess) {
         ApiChecker.checkApi(response);
       }
       await _loadComboOrders();

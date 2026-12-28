@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
@@ -132,7 +133,7 @@ class CancelAllAppointmentController extends GetxController
       "type": type,
     };
 
-    print("Request Parameters: $param");
+    debugPrint("Request Parameters: $param");
 
     // Send the request
     Response response = await parser.cancelAllAppointments(param);
@@ -141,14 +142,14 @@ class CancelAllAppointmentController extends GetxController
     calendarListCalled = true;
 
     // Handle response
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       //mark day as holiday
       await parser.markHoliday(formattedDate, 1);
 
       Map<String, dynamic> responseMap =
-          Map<String, dynamic>.from(response.body);
+          response.jsonMap;
 
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         // Success handling
         if (onSuccess != null) {
           onSuccess();
@@ -168,11 +169,11 @@ class CancelAllAppointmentController extends GetxController
       if (responseMap['success'] == true) {
         // If response indicates success
         int data = responseMap['data']; // Extract 'data' field
-        print("Response Success. Data: $data");
+        debugPrint("Response Success. Data: $data");
 
         // Handle 'data' as needed
         if (data == 0) {
-          print("appointments canceled.");
+          debugPrint("appointments canceled.");
           Get.snackbar('Cancelled', 'Appointments Cancelled Successfully',
               snackPosition: SnackPosition.BOTTOM,
               backgroundColor: Colors.green,
@@ -182,12 +183,12 @@ class CancelAllAppointmentController extends GetxController
         }
       } else {
         // If success is false, handle accordingly
-        print("Response indicates failure: ${responseMap['status']}");
+        debugPrint("Response indicates failure: ${responseMap['status']}");
       }
     } else {
       // Handle non-200 HTTP response codes
       ApiChecker.checkApi(response);
-      print("Failed with status code: ${response.statusCode}");
+      debugPrint("Failed with status code: ${response.statusCode}");
     }
 
     update();

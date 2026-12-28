@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -62,7 +63,7 @@ class PremiumController extends GetxController implements GetxService {
     }
     try {
       final response = await upgradeParser.getUpgradePlans();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         final body = response.body;
         List? list;
         if (body is Map) {
@@ -120,13 +121,13 @@ class PremiumController extends GetxController implements GetxService {
         amount: plan.amount,
       );
 
-      if (response.statusCode != 200 || response.body['success'] != true) {
+      if (!response.isSuccess || response.jsonMap['success'] != true) {
         ApiChecker.checkApi(response);
         return;
       }
 
       final payment = UpgradePaymentLinkModel.fromJson(
-          Map<String, dynamic>.from(response.body['data']));
+          Map<String, dynamic>.from(response.jsonMap['data']));
       if (payment.paymentLink.isEmpty) {
         Fluttertoast.showToast(msg: 'Payment link not available');
         return;
@@ -173,7 +174,7 @@ class PremiumController extends GetxController implements GetxService {
       paymentLinkId: paymentLinkId ?? activePaymentLinkId,
     );
 
-    if (response.statusCode != 200 || response.body['success'] != true) {
+    if (!response.isSuccess || response.jsonMap['success'] != true) {
       if (showPendingMessage) {
         ApiChecker.checkApi(response);
       }
@@ -181,7 +182,7 @@ class PremiumController extends GetxController implements GetxService {
     }
 
     final result = UpgradeVerifyModel.fromJson(
-        Map<String, dynamic>.from(response.body['data']));
+        Map<String, dynamic>.from(response.jsonMap['data']));
 
     if (result.isPaid && result.isPremium) {
       _applyPremiumSuccess(

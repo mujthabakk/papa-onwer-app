@@ -1,4 +1,5 @@
 /*Papabear*/
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -33,22 +34,29 @@ class StylistController extends GetxController implements GetxService {
   }
 
   Future<void> getBySalonId() async {
-    var response = await parser
-        .getBySalonId({"id": parser.sharedPreferencesManager.getString('uid')});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _salonList = [];
-      body.forEach((element) {
-        SalonModel salon = SalonModel.fromJson(element);
-        _salonList.add(salon);
-        debugPrint(response.bodyString.toString());
-      });
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      var response = await parser
+          .getBySalonId({"id": parser.sharedPreferencesManager.getString('uid')});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _salonList = [];
+        ApiService.asMapList(body).forEach((element) {
+          SalonModel salon = SalonModel.fromJson(element);
+          _salonList.add(salon);
+          debugPrint(response.bodyString.toString());
+        });
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void onAddStylist() {
@@ -65,7 +73,7 @@ class StylistController extends GetxController implements GetxService {
     var param = {"id": id};
     debugPrint('id ---> $id');
     var response = await parser.salonDestroy(param);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       getBySalonId();
       showToast('item remove successfully');
     } else {
@@ -77,7 +85,7 @@ class StylistController extends GetxController implements GetxService {
   Future<void> updateStatus(int id, int status) async {
     var body = {"status": status == 1 ? 0 : 1, "id": id};
     var response = await parser.onUpdateService(body);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint(response.bodyString);
       successToast('Updated');
       getBySalonId();

@@ -1,9 +1,9 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/partner_plan_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/parse/login_parse.dart';
-import 'package:ultimate_salon_owner_flutter/app/product/api/product_auth_parse.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/util/product_user.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/analytics_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/appointment_controller.dart';
@@ -44,14 +44,9 @@ class LoginController extends GetxController implements GetxService {
     super.onInit();
     smsName = parser.smsName();
     loginVersion = parser.userLogin();
-    // Restore saved email/password so user does not retype every time.
-    if (parser.rememberLogin()) {
-      emailTextEditor.text = parser.getSavedEmail();
-      passwordTextEditor.text = parser.getSavedPassword();
-    } else {
-      emailTextEditor.text = '';
-      passwordTextEditor.text = '';
-    }
+    // Restore the email only; passwords are never stored on the device.
+    emailTextEditor.text = parser.rememberLogin() ? parser.getSavedEmail() : '';
+    passwordTextEditor.text = '';
   }
 
   void saveLanguage(String code) {
@@ -113,20 +108,8 @@ class LoginController extends GetxController implements GetxService {
       }
     }
 
-    // Cache credentials for next open.
-    if (emailTextEditor.text.trim().isNotEmpty &&
-        passwordTextEditor.text.isNotEmpty) {
-      parser.saveCredentials(
-        emailTextEditor.text.trim(),
-        passwordTextEditor.text,
-      );
-    } else if (mobileNo.text.trim().isNotEmpty &&
-        passwordTextEditor.text.isNotEmpty) {
-      parser.saveCredentials(
-        mobileNo.text.trim(),
-        passwordTextEditor.text,
-      );
-    }
+    final loginName = emailTextEditor.text.trim();
+    if (loginName.isNotEmpty) parser.saveLoginName(loginName);
 
     if (user['type'].toString() == 'individual') {
       final individualRaw = myMap['individual'];
@@ -268,58 +251,22 @@ class LoginController extends GetxController implements GetxService {
     );
   }
 
-  ProductAuthParser get _productAuth => Get.find<ProductAuthParser>();
+  // product/* login routes run the same server methods as auth/*, so one call
+  // is enough for salon, freelancer and product accounts.
+  Future<Response> _emailLogin(Map<String, dynamic> body) =>
+      parser.onLogin({...body, 'type': 'partner'});
 
-  bool _loginOk(Response response) {
-    if (response.statusCode != 200) return false;
-    try {
-      return _isValidPartnerLogin(
-          Map<String, dynamic>.from(response.body as Map));
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<Response> _phonePasswordLogin(Map<String, dynamic> param) =>
+      parser.loginWithPhonePasswordPost(param);
 
-  bool _isProductTypeLogin(Response response) {
-    if (!_loginOk(response)) return false;
-    try {
-      final user = Map<String, dynamic>.from(response.body as Map)['user'];
-      return user is Map &&
-          user['type']?.toString().toLowerCase() == 'product';
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<Response> _verifyPhoneFirebase(Map<String, dynamic> param) =>
+      parser.verifyPhoneWithFirebase(param);
 
-  Future<Response> _emailLogin(Map<String, dynamic> body) async {
-    final product = await _productAuth.login(body);
-    if (_isProductTypeLogin(product)) return product;
-    return parser.onLogin({...body, 'type': 'partner'});
-  }
+  Future<Response> _verifyPhone(Map<String, dynamic> param) =>
+      parser.verifyPhone(param);
 
-  Future<Response> _phonePasswordLogin(Map<String, dynamic> param) async {
-    final product = await _productAuth.loginWithPhonePassword(param);
-    if (_isProductTypeLogin(product)) return product;
-    return parser.loginWithPhonePasswordPost(param);
-  }
-
-  Future<Response> _verifyPhoneFirebase(Map<String, dynamic> param) async {
-    final product = await _productAuth.verifyPhoneForFirebase(param);
-    if (product.statusCode == 200) return product;
-    return parser.verifyPhoneWithFirebase(param);
-  }
-
-  Future<Response> _verifyPhone(Map<String, dynamic> param) async {
-    final product = await _productAuth.verifyPhone(param);
-    if (product.statusCode == 200) return product;
-    return parser.verifyPhone(param);
-  }
-
-  Future<Response> _loginWithMobileOtp(Map<String, dynamic> param) async {
-    final product = await _productAuth.loginWithMobileOtp(param);
-    if (_isProductTypeLogin(product)) return product;
-    return parser.loginWithPhoneToken(param);
-  }
+  Future<Response> _loginWithMobileOtp(Map<String, dynamic> param) =>
+      parser.loginWithPhoneToken(param);
 
   Future<void> onLogin() async {
     // if (emailTextEditor.text == '' ||
@@ -383,17 +330,13 @@ class LoginController extends GetxController implements GetxService {
     try {
       var response = await _emailLogin(body);
       _closeLoaderIfOpen();
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
         if (_isValidPartnerLogin(myMap)) {
           await _completeLogin(myMap);
         } else {
           showToast('Access denied'.tr);
         }
-      } else if (response.statusCode == 401 || response.statusCode == 500) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        showToast(_apiErrorMessage(myMap));
-        update();
       } else {
         ApiChecker.checkApi(response);
         update();
@@ -443,17 +386,13 @@ class LoginController extends GetxController implements GetxService {
     };
     Response response = await _phonePasswordLogin(param);
     _closeLoaderIfOpen();
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
       if (_isValidPartnerLogin(myMap)) {
         await _completeLogin(myMap);
       } else {
         showToast('Access denied'.tr);
       }
-    } else if (response.statusCode == 401 || response.statusCode == 500) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      showToast(_apiErrorMessage(myMap));
-      update();
     } else {
       ApiChecker.checkApi(response);
       update();
@@ -502,8 +441,8 @@ class LoginController extends GetxController implements GetxService {
 
       Response response = await _verifyPhoneFirebase(param);
       _closeLoaderIfOpen();
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
         if (myMap['data'] == true) {
           FocusManager.instance.primaryFocus?.unfocus();
           Get.toNamed(AppRouter.getFirebaseAuthRoutes(),
@@ -511,10 +450,6 @@ class LoginController extends GetxController implements GetxService {
         } else {
           showToast(_apiErrorMessage(myMap));
         }
-        update();
-      } else if (response.statusCode == 401 || response.statusCode == 500) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        showToast(_apiErrorMessage(myMap));
         update();
       } else {
         ApiChecker.checkApi(response);
@@ -550,19 +485,15 @@ class LoginController extends GetxController implements GetxService {
       var param = {'country_code': countryCode, 'mobile': mobileNo.text};
       Response response = await _verifyPhone(param);
       _closeLoaderIfOpen();
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
         if (myMap['data'] == true) {
-          smsId = myMap['otp_id'] ?? smsId;
+          smsId = int.tryParse('${myMap['otp_id']}') ?? smsId;
           FocusManager.instance.primaryFocus?.unfocus();
           openOTPModal(countryCode + mobileNo.text);
         } else {
           showToast(_apiErrorMessage(myMap));
         }
-        update();
-      } else if (response.statusCode == 401 || response.statusCode == 500) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        showToast(_apiErrorMessage(myMap));
         update();
       } else {
         ApiChecker.checkApi(response);
@@ -680,11 +611,10 @@ class LoginController extends GetxController implements GetxService {
         ),
         barrierDismissible: false);
     var param = {'id': smsId, 'otp': otpCode, 'mobile': mobileNo.text};
-    debugPrint('param $param');
     Response response = await parser.verifyOTP(param);
     _closeLoaderIfOpen();
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
       if (myMap['success'] == true) {
         if (Get.isDialogOpen == true) {
           Get.back();
@@ -693,10 +623,6 @@ class LoginController extends GetxController implements GetxService {
       } else {
         showToast(_apiErrorMessage(myMap));
       }
-      update();
-    } else if (response.statusCode == 401 || response.statusCode == 500) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      showToast(_apiErrorMessage(myMap));
       update();
     } else {
       ApiChecker.checkApi(response);
@@ -732,17 +658,13 @@ class LoginController extends GetxController implements GetxService {
     var param = {'country_code': countryCode, 'mobile': mobileNo.text};
     Response response = await _loginWithMobileOtp(param);
     _closeLoaderIfOpen();
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
       if (_isValidPartnerLogin(myMap)) {
         await _completeLogin(myMap);
       } else {
         showToast('Access denied'.tr);
       }
-    } else if (response.statusCode == 401 || response.statusCode == 500) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      showToast(_apiErrorMessage(myMap));
-      update();
     } else {
       ApiChecker.checkApi(response);
       update();

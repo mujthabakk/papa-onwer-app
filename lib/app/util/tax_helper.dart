@@ -81,7 +81,7 @@ class TaxHelper {
         {'uid': ownerId},
         token,
       );
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         applyFromBody(response.body);
       }
     } catch (_) {}

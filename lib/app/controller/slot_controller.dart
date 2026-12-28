@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -33,21 +34,28 @@ class SlotController extends GetxController implements GetxService {
   }
 
   Future<void> getList() async {
-    Response response = await parser.getSlots();
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var data = myMap['data'];
-      _slotList = [];
-      data.forEach((element) {
-        SlotListModel data = SlotListModel.fromJson(element);
-        _slotList.add(data);
-      });
+    try {
+      Response response = await parser.getSlots();
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var data = myMap['data'];
+        _slotList = [];
+        ApiService.asMapList(data).forEach((element) {
+          SlotListModel data = SlotListModel.fromJson(element);
+          _slotList.add(data);
+        });
+        update();
+      } else {
+        ApiChecker.checkApi(response);
+      }
       update();
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void onAddNew() {
@@ -98,7 +106,7 @@ class SlotController extends GetxController implements GetxService {
     };
     Response response = await parser.onUpdateSlots(param);
     Get.back();
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       getList();
     } else {
       ApiChecker.checkApi(response);
@@ -109,7 +117,7 @@ class SlotController extends GetxController implements GetxService {
   void onSlotDestroy(int id) async {
     var param = {"id": id};
     var response = await parser.destroyTimeSlot(param);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       getList();
       showToast('Slot Remove Successfully');
     } else {

@@ -1152,17 +1152,6 @@ class _WithdrawalsScreenState extends State<WithdrawalsScreen>
     );
   }
 
-  void _showSuccessToast(String message) {
-    Fluttertoast.showToast(
-      msg: message,
-      toastLength: Toast.LENGTH_LONG,
-      gravity: ToastGravity.TOP,
-      backgroundColor: const Color(0xFF10B981),
-      textColor: Colors.white,
-      fontSize: 16.0,
-    );
-  }
-
   // Widget _buildBalanceCard(num amount, num cod) {
   //   num totalBalance = amount + cod;
 
@@ -2419,10 +2408,8 @@ class _WithdrawalsScreenState extends State<WithdrawalsScreen>
                                   }
                                   _showErrorToast(errorMessage);
                                 } else {
-                                  controller.withdraw(amount);
                                   Navigator.of(context).pop();
-                                  _showSuccessToast(
-                                      'Withdrawal request submitted successfully!');
+                                  controller.withdraw(amount);
                                 }
                               },
                               style: ElevatedButton.styleFrom(

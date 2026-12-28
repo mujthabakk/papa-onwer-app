@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/api/create_products_parse.dart';
@@ -76,8 +77,8 @@ class PartnerAffiliatesController extends GetxController {
     update();
     try {
       final response = await parser.partnerAffiliates();
-      if (response.statusCode == 200 && response.body is Map) {
-        final body = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess && response.body is Map) {
+        final body = response.jsonMap;
         final data = body['data'] is Map
             ? Map<String, dynamic>.from(body['data'])
             : body;

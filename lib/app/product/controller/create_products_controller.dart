@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -267,13 +267,13 @@ class CreateProductsController extends GetxController implements GetxService {
   Future<void> loadMeasurements() async {
     // PDF v7: units/getAll first so Unit dropdown is ready before form use.
     final response = await parser.getMeasurements();
-    if (response.statusCode == 200 && response.body is Map) {
-      _parseMeasurements(response.body['units'] ??
-          response.body['data'] ??
-          response.body['measurements']);
+    if (response.isSuccess && response.body is Map) {
+      _parseMeasurements(response.jsonMap['units'] ??
+          response.jsonMap['data'] ??
+          response.jsonMap['measurements']);
     }
     final form = await parser.getForm();
-    if (form.statusCode == 200 && form.body is Map) {
+    if (form.isSuccess && form.body is Map) {
       final data = form.body['data'] is Map ? form.body['data'] : form.body;
       if (measurements.isEmpty) {
         _parseMeasurements(form.body['units'] ??
@@ -292,7 +292,7 @@ class CreateProductsController extends GetxController implements GetxService {
     }
     if (paymentMethodOptions.isEmpty) {
       final pay = await parser.getPaymentMethods();
-      if (pay.statusCode == 200 && pay.body is Map) {
+      if (pay.isSuccess && pay.body is Map) {
         _parsePaymentMethods(pay.body['data'] ?? pay.body['payment_methods']);
       }
     }
@@ -463,8 +463,8 @@ class CreateProductsController extends GetxController implements GetxService {
     apiCalled = true;
     update();
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
       debugPrint(myMap.toString());
       var data = myMap['data'];
       ProductsModel productData = ProductsModel.fromJson(data);
@@ -578,7 +578,7 @@ class CreateProductsController extends GetxController implements GetxService {
       } else {
         dynamic images = [];
         try {
-          images = jsonDecode(_productsInfo.images.toString());
+          images = ApiService.asList(_productsInfo.images.toString());
         } catch (_) {
           images = [];
         }
@@ -780,7 +780,7 @@ class CreateProductsController extends GetxController implements GetxService {
     Response response = await parser.updateProducts(body);
     Get.back();
     debugPrint(response.toString());
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       onBack();
       Get.find<ProductsController>().getProductWFreelancer();
       successToast('Update Products');
@@ -1054,7 +1054,7 @@ class CreateProductsController extends GetxController implements GetxService {
     var response = await parser.onCreateProducts(body);
     Get.back();
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       Get.find<ProductsController>().getProductWFreelancer();
       Get.dialog(
         AlertDialog(
@@ -1204,10 +1204,10 @@ class CreateProductsController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             cover = body['image_name'];
             debugPrint(cover);
@@ -1252,10 +1252,10 @@ class CreateProductsController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             while (gallery.length <= index) {
               gallery.add('');
@@ -1393,9 +1393,9 @@ class CreateProductsController extends GetxController implements GetxService {
     );
     Response response = await parser.uploadImage(_selectedImage as XFile);
     Get.back();
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       _selectedImage = null;
-      final data = response.body['data'];
+      final data = response.jsonMap['data'];
       final url = data is Map ? data['image_name']?.toString() ?? '' : '';
       if (url.isNotEmpty) {
         if (viewIndex == null) {

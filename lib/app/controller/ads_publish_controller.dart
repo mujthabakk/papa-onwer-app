@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:adapty_flutter/adapty_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -109,20 +110,9 @@ class AdsPublishController extends GetxController implements GetxService {
   bool linkTextField = false;
   AdsPublishController({required this.parser});
 
-  // Fallback USD prices, used only until the backend returns local prices.
-  static const List<AdPlanModel> _fallbackHomePlans = [
-    AdPlanModel(key: '1', title: 'Home Page Ad 1 Week', days: 7, amount: 14.99, currency: 'USD', currencySymbol: '\$'),
-    AdPlanModel(key: '2', title: 'Home Page Ad 2 Weeks', days: 14, amount: 24.99, currency: 'USD', currencySymbol: '\$'),
-    AdPlanModel(key: '4', title: 'Home Page Ad 4 Weeks', days: 28, amount: 44.99, currency: 'USD', currencySymbol: '\$'),
-  ];
-  static const List<AdPlanModel> _fallbackSearchPlans = [
-    AdPlanModel(key: '1', title: 'Search Page Ad 1 Week', days: 7, amount: 19.99, currency: 'USD', currencySymbol: '\$'),
-    AdPlanModel(key: '2', title: 'Search Page Ad 2 Weeks', days: 14, amount: 29.99, currency: 'USD', currencySymbol: '\$'),
-    AdPlanModel(key: '4', title: 'Search Page Ad 4 Weeks', days: 28, amount: 49.99, currency: 'USD', currencySymbol: '\$'),
-  ];
-
-  List<AdPlanModel> homePlans = _fallbackHomePlans;
-  List<AdPlanModel> searchPlans = _fallbackSearchPlans;
+  // Prices come only from the server. No plans means nothing can be bought.
+  List<AdPlanModel> homePlans = const [];
+  List<AdPlanModel> searchPlans = const [];
   String adCurrency = 'USD';
 
   // Note: isSearchPage == true means the "Home Page" position is selected.
@@ -130,8 +120,8 @@ class AdsPublishController extends GetxController implements GetxService {
 
   Future<void> loadAdPlans() async {
     final country = AppCountry.headerValue(parser.sharedPreferencesManager);
-    homePlans = await _fetchPlans(0, country) ?? _fallbackHomePlans;
-    searchPlans = await _fetchPlans(1, country) ?? _fallbackSearchPlans;
+    homePlans = await _fetchPlans(0, country) ?? const [];
+    searchPlans = await _fetchPlans(1, country) ?? const [];
     update();
   }
 
@@ -145,13 +135,11 @@ class AdsPublishController extends GetxController implements GetxService {
       final response = await parser.getAdPlans(body);
       debugPrint('[AdPlans] status: ${response.statusCode}');
       debugPrint('[AdPlans] response: ${response.bodyString}');
-      if (response.statusCode != 200 || response.body is! Map) {
-        debugPrint('[AdPlans] using hard-coded USD fallback (position $position)');
+      if (!response.isSuccess || response.body is! Map) {
         return null;
       }
-      final data = response.body['data'];
+      final data = response.jsonMap['data'];
       if (data is! List || data.isEmpty) {
-        debugPrint('[AdPlans] no "data" list in response, using USD fallback');
         return null;
       }
       final plans = data
@@ -162,7 +150,7 @@ class AdsPublishController extends GetxController implements GetxService {
           '${plans.map((p) => '${p.currency} ${p.priceLabel}').join(', ')}');
       return plans;
     } catch (e) {
-      debugPrint('[AdPlans] failed: $e, using USD fallback');
+      debugPrint('[AdPlans] failed: $e');
       return null;
     }
   }
@@ -238,6 +226,17 @@ class AdsPublishController extends GetxController implements GetxService {
       showToast('All fields are required!');
       return;
     }
+    if (durationPlans.isEmpty) {
+      showToast('Ad plans are not available. Please try again.');
+      loadAdPlans();
+      return;
+    }
+    // Home and search plans have different prices for the same duration.
+    if (!durationPlans.any((plan) =>
+        plan.key == selectedDurationValue && plan.amount == adPrice)) {
+      showToast('Please select an ad plan');
+      return;
+    }
     if ((selectedTypeValue == 5 || linkTextField) &&
         textControllerLink.text.trim().isEmpty) {
       showToast('Please enter the link URL');
@@ -270,15 +269,6 @@ class AdsPublishController extends GetxController implements GetxService {
       barrierDismissible: false,
     );
 
-    if (adsDays > 0) {
-      // Days already set from the selected plan.
-    } else if (selectedDurationValue == '1') {
-      adsDays = 7;
-    } else if (selectedDurationValue == '2') {
-      adsDays = 14;
-    } else if (selectedDurationValue == '4') {
-      adsDays = 28;
-    }
     debugPrint('adDays $adsDays');
     final isLinkAd = selectedTypeValue == 5 || linkTextField;
     final isSalon = parser.getType();
@@ -306,7 +296,7 @@ class AdsPublishController extends GetxController implements GetxService {
 
     var response = await parser.onSubmit(body);
     Get.back();
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint(response.bodyString);
       // Get.find<ServicesController>().getServices();
       // successToast('Your Ad is succesfully submitted !');
@@ -619,10 +609,10 @@ class AdsPublishController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             cover = body['image_name'];
             debugPrint(cover);
@@ -667,10 +657,10 @@ class AdsPublishController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             gallery[index] = body['image_name'];
             update();
@@ -800,7 +790,7 @@ class AdsPublishController extends GetxController implements GetxService {
       }
     } on AdaptyError catch (e) {
       EasyLoading.dismiss();
-      print("Adapty Error: $e");
+      debugPrint("Adapty Error: $e");
       Fluttertoast.showToast(
           msg: "Purchase failed: ${e.message}",
           toastLength: Toast.LENGTH_LONG,
@@ -810,7 +800,7 @@ class AdsPublishController extends GetxController implements GetxService {
           fontSize: 16.0);
     } catch (e) {
       EasyLoading.dismiss();
-      print("Adapty $e");
+      debugPrint("Adapty $e");
       Fluttertoast.showToast(
           msg: "Purchase failed, Unhandled Exception",
           toastLength: Toast.LENGTH_LONG,

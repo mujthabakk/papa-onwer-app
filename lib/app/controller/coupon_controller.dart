@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -23,7 +24,6 @@ class CouponsController extends GetxController implements GetxService {
   void onInit() {
     super.onInit();
     fetchAllCoupons();
-    fetchPartnerServices();
   }
 
   List<CouponModel> _parseOfferList(dynamic data) {
@@ -51,8 +51,8 @@ class CouponsController extends GetxController implements GetxService {
     try {
       final response = await parser.getStores();
 
-      if (response.statusCode == 200) {
-        final couponList = _parseOfferList(response.body['data']);
+      if (response.isSuccess) {
+        final couponList = _parseOfferList(response.jsonMap['data']);
         _sortOffers(couponList);
         coupons.value = couponList;
       } else {
@@ -71,8 +71,8 @@ class CouponsController extends GetxController implements GetxService {
     loadingServices.value = true;
     try {
       final response = await parser.getPartnerServices({"uid": parser.uid});
-      if (response.statusCode == 200 && response.body is Map) {
-        final body = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess && response.body is Map) {
+        final body = response.jsonMap;
         final code = body['currencyCode']?.toString() ??
             body['currency']?.toString();
         final symbol = body['currencySymbol']?.toString();
@@ -106,9 +106,9 @@ class CouponsController extends GetxController implements GetxService {
       "id": id,
       "uid": parser.uid,
     });
-    if (response.statusCode == 200 && response.body['data'] is Map) {
+    if (response.isSuccess && response.jsonMap['data'] is Map) {
       return CouponModel.fromJson(
-          Map<String, dynamic>.from(response.body['data']));
+          Map<String, dynamic>.from(response.jsonMap['data']));
     }
     return null;
   }
@@ -156,7 +156,7 @@ class CouponsController extends GetxController implements GetxService {
     final response =
         await parser.createCoupons(_offerBody(coupon), image: image);
     Get.back();
-    if (response.statusCode == 200 && response.body['success'] == true) {
+    if (response.isSuccess && response.jsonMap['success'] == true) {
       successToast('Your offer was submitted successfully');
       fetchAllCoupons();
     } else {
@@ -166,17 +166,23 @@ class CouponsController extends GetxController implements GetxService {
   }
 
   Future<void> updateCoupon(CouponModel coupon, {XFile? image}) async {
-    isLoading.value = true;
-    final response = await parser.updateCoupons(
-      _offerBody(coupon, includeId: true),
-      image: image,
-    );
-    if (response.statusCode == 200 && response.body['success'] == true) {
-      successToast('Your offer was updated successfully');
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      isLoading.value = true;
+      final response = await parser.updateCoupons(
+        _offerBody(coupon, includeId: true),
+        image: image,
+      );
+      if (response.isSuccess && response.jsonMap['success'] == true) {
+        successToast('Your offer was updated successfully');
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      await fetchAllCoupons();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isLoading.value = false;
     }
-    await fetchAllCoupons();
   }
 
   Future<void> toggleStatus(CouponModel coupon) async {
@@ -185,7 +191,7 @@ class CouponsController extends GetxController implements GetxService {
       "id": coupon.id,
       "status": nextStatus,
     });
-    if (response.statusCode == 200 && response.body['success'] == true) {
+    if (response.isSuccess && response.jsonMap['success'] == true) {
       final index = coupons.indexWhere((item) => item.id == coupon.id);
       if (index != -1) {
         coupons[index] = coupon.copyWith(status: nextStatus);
@@ -199,17 +205,24 @@ class CouponsController extends GetxController implements GetxService {
   }
 
   Future<void> deleteCoupons(int? id) async {
-    if (id == null) return;
-    isLoading.value = true;
-    final response = await parser.deleteCoupons({"id": id});
-    if (response.statusCode == 200 && response.body['success'] == true) {
-      successToast('Your offer was deleted successfully');
-      coupons.removeWhere((element) => element.id == id);
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      if (id == null) return;
+      isLoading.value = true;
+      final response = await parser.deleteCoupons({"id": id});
+      if (response.isSuccess && response.jsonMap['success'] == true) {
+        successToast('Your offer was deleted successfully');
+        coupons.removeWhere((element) => element.id == id);
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      isLoading.value = false;
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isLoading.value = false;
+      update();
     }
-    isLoading.value = false;
-    update();
   }
 
   void onBack() {

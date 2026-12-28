@@ -60,13 +60,8 @@ class ProductsParser {
   /// PDF: POST products/cartAmount — single item or multi-line orders.
   /// Body: `{ "id": 10, "quantity": 1 }` or `{ "orders": [ { "id": 10, "quantity": 2 } ] }`
   Future<Response> cartAmount(Map<String, dynamic> body) async {
-    Response last = await apiService.postPrivate(
+    return apiService.postPrivate(
         AppConstants.productsCartAmount, body, token);
-    if (last.statusCode == 200) return last;
-    last = await apiService.postPrivate(
-        AppConstants.productsGetCartAmount, body, token);
-    if (last.statusCode == 200) return last;
-    return apiService.postPrivate(AppConstants.productCartAmount, body, token);
   }
 
   Future<Response> updateProductStatus(var body) async {

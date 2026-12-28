@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -28,7 +29,8 @@ class RegisterCategoriesController extends GetxController
       savedData = Get.arguments[0];
       for (var element in savedData) {
         if (element.isChecked == true) {
-          servedCategories.add(int.parse(element.id.toString()));
+          final categoryId = int.tryParse(element.id.toString());
+          if (categoryId != null) servedCategories.add(categoryId);
         }
       }
       getAllServedCategory();
@@ -38,28 +40,35 @@ class RegisterCategoriesController extends GetxController
   }
 
   Future<void> getAllServedCategory() async {
-    var response = await parser.getAllServedCategory();
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      // success
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _servedCategoriesList = [];
-      body.forEach((element) {
-        AddProfileModel datas = AddProfileModel.fromJson(element);
-        var index = servedCategories.indexOf(datas.id as int);
-        debugPrint(index.toString());
-        if (index >= 0) {
-          datas.isChecked = true;
-        } else {
-          datas.isChecked = false;
-        }
-        _servedCategoriesList.add(datas);
-      });
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      var response = await parser.getAllServedCategory();
+      apiCalled = true;
+      if (response.isSuccess) {
+        // success
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _servedCategoriesList = [];
+        ApiService.asMapList(body).forEach((element) {
+          AddProfileModel datas = AddProfileModel.fromJson(element);
+          var index = servedCategories.indexOf(datas.id as int);
+          debugPrint(index.toString());
+          if (index >= 0) {
+            datas.isChecked = true;
+          } else {
+            datas.isChecked = false;
+          }
+          _servedCategoriesList.add(datas);
+        });
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void updateStatus(bool status, int id) {
