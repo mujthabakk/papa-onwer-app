@@ -41,6 +41,10 @@ class SplashController extends GetxController implements GetxService {
       }
 
       final messaging = FirebaseMessaging.instance;
+      messaging.onTokenRefresh.listen(
+        parser.saveDeviceToken,
+        onError: (Object e) => debugPrint('FCM token refresh failed: $e'),
+      );
 
       // iOS requires notification permission before APNS token is issued.
       final settings = await messaging.requestPermission(

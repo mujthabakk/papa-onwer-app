@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
@@ -82,7 +85,22 @@ class LoginParser {
   Future<Response> updateProfile(var body, var token) async {
     var response =
         await apiService.postPrivate(AppConstants.profileUpdate, body, token);
+    unawaited(_registerDevice(token.toString()));
     return response;
+  }
+
+  /// Tells the server which phone this account is on now.
+  Future<void> _registerDevice(String login) async {
+    final token = getFcmToken();
+    if (token.isEmpty || token == 'NA') return;
+    await apiService.postPrivate(
+        AppConstants.registerDevice,
+        {
+          'fcm_token': token,
+          'device_id': sharedPreferencesManager.deviceId(),
+          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase()
+        },
+        login);
   }
 
   String getFcmToken() {

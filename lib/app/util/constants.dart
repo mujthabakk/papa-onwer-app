@@ -236,6 +236,7 @@ class AppConstants {
   /// Returns a short-lived signed bill link. Never put the token in a URL.
   static const String invoiceGetLink = 'api/v1/invoices/getLink';
 
+  static const String registerDevice = 'api/v1/push/registerDevice';
   static const String logout = 'api/v1/profile/logout';
 
   static const String verifyEmail = 'api/v1/auth/verifyEmail';
