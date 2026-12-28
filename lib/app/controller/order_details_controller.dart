@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -21,9 +22,10 @@ import 'package:ultimate_salon_owner_flutter/app/controller/chat_controller.dart
 import 'package:ultimate_salon_owner_flutter/app/controller/complaints_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/previous_appointments_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/router.dart';
-import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/currency_helper.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/invoice_link.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -57,8 +59,6 @@ class OrderDetailsController extends GetxController implements GetxService {
   String savedStatus = 'Ongoing'.tr;
 
   String staffName = 'NA';
-  String invoiceURL = '';
-  String invoiceURLCommission = '';
   bool appointmentIsPaid = false;
   bool appointmentCanPayNow = false;
   bool appointmentShowPayNow = false;
@@ -94,16 +94,11 @@ class OrderDetailsController extends GetxController implements GetxService {
   @override
   void onInit() {
     super.onInit();
-    getBySalonId();
     id = Get.arguments[0];
     currencySide = parser.getCurrencySide();
     currencySymbol = parser.getCurrencySymbol();
     debugPrint('appointment id --> $id');
-    invoiceURL =
-        '${parser.apiService.appBaseUrl}${AppConstants.getAppointmentInvoice}$id&token=${parser.getToken()}';
-
-    invoiceURLCommission =
-        '${parser.apiService.appBaseUrl}${AppConstants.getAppointmentInvoiceCommision}$id&token=${parser.getToken()}';
+    getBySalonId();
     getAppointmentDetails();
     _bindPaymentSocket();
     debugPrint(id.toString());
@@ -124,78 +119,87 @@ class OrderDetailsController extends GetxController implements GetxService {
     await socket.ensureConnected();
   }
 
-  void _onPaymentCompleted(PaymentOptionsModel payment) {
+  /// The event only tells us to look again. What is shown as paid always comes
+  /// from the server, because the channel itself is not authenticated.
+  Future<void> _onPaymentCompleted(PaymentOptionsModel payment) async {
     final bookId = payment.bookId != 0 ? payment.bookId : payment.appointmentId;
     if (bookId != id && payment.id != id) return;
 
-    if (!payment.isPaid && !payment.isPaymentCompleted) {
-      _applyPaymentModel(payment);
+    final customerUid = _appointmentInfo.uid ?? 0;
+    if (customerUid <= 0) return;
+    final wasPaid = appointmentIsPaid;
+    try {
+      final response = await parser.getPaymentStatus(
+        customerUid: customerUid,
+        bookId: id,
+      );
+      if (isClosed || !response.isSuccess) return;
+      final data = response.jsonMap['data'];
+      if (data is! Map) return;
+      final status = PaymentOptionsModel.fromJson(ApiService.parseMap(data));
+      _applyPaymentModel(status);
+      if (appointmentIsPaid && !wasPaid) {
+        successToast(
+          status.paymentType == 'cash_at_shop'
+              ? 'Cash payment received'.tr
+              : 'Online payment received'.tr,
+        );
+        if (Get.isRegistered<AppointmentController>()) {
+          Get.find<AppointmentController>().getList();
+        }
+      }
       update();
-      return;
+    } catch (e) {
+      debugPrint('Payment status check failed: $e');
     }
-
-    final partnerUid = parser.getUid();
-    final salonId = _appointmentInfo.salonId?.toString();
-    final freelancerId = _appointmentInfo.freelancerId?.toString();
-    // Accept events for this booking; optionally owned by this partner salon.
-    final ownedByPartner = partnerUid != null &&
-        (salonId == partnerUid ||
-            freelancerId == partnerUid ||
-            payment.salonId.toString() == partnerUid ||
-            payment.freelancerId.toString() == partnerUid);
-
-    debugPrint(
-        '💳 Payment completed for book #$bookId owned=$ownedByPartner type=${payment.paymentType}');
-    _applyPaymentModel(payment);
-    successToast(
-      payment.paymentType == 'cash_at_shop'
-          ? 'Cash payment received'.tr
-          : 'Online payment received'.tr,
-    );
-    if (Get.isRegistered<AppointmentController>()) {
-      Get.find<AppointmentController>().getList();
-    }
-    update();
   }
 
   Future<void> getAppointmentDetails() async {
-    var response = await parser.getAppointmentDetails({"id": id});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
+    try {
+      var response = await parser.getAppointmentDetails({"id": id});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
 
-      _appointmentInfo = AppointmentDetailsModel();
-      AppointmentDetailsModel info = AppointmentDetailsModel.fromJson(body);
-      _appointmentInfo = info;
+        _appointmentInfo = AppointmentDetailsModel();
+        AppointmentDetailsModel info = AppointmentDetailsModel.fromJson(body);
+        _appointmentInfo = info;
 
-      if (parser.getUserType()) {
-        getStaffById(_appointmentInfo.specialistId!);
+        if (parser.getUserType()) {
+          final staffId = _appointmentInfo.specialistId;
+          if (staffId != null && staffId > 0) getStaffById(staffId);
+        }
+        if (_appointmentInfo.status == 2) {
+          orderStatus = 'Rejected'.tr;
+        } else if (_appointmentInfo.status == 3) {
+          orderStatus = 'Ongoing'.tr;
+          savedStatus = 'Ongoing'.tr;
+        } else if (_appointmentInfo.status == 4) {
+          orderStatus = 'Completed'.tr;
+        } else if (_appointmentInfo.status == 5) {
+          orderStatus = 'Cancelled'.tr;
+        } else if (_appointmentInfo.status == 6) {
+          orderStatus = 'Refunded'.tr;
+        } else if (_appointmentInfo.status == 7) {
+          orderStatus = 'Delayed'.tr;
+          savedStatus = 'Delayed'.tr;
+        } else if (_appointmentInfo.status == 8) {
+          orderStatus = 'Pending Payment'.tr;
+        }
+        await _refreshPaymentStatus();
+        // update();
+      } else {
+        ApiChecker.checkApi(response);
       }
-      if (_appointmentInfo.status == 2) {
-        orderStatus = 'Rejected'.tr;
-      } else if (_appointmentInfo.status == 3) {
-        orderStatus = 'Ongoing'.tr;
-        savedStatus = 'Ongoing'.tr;
-      } else if (_appointmentInfo.status == 4) {
-        orderStatus = 'Completed'.tr;
-      } else if (_appointmentInfo.status == 5) {
-        orderStatus = 'Cancelled'.tr;
-      } else if (_appointmentInfo.status == 6) {
-        orderStatus = 'Refunded'.tr;
-      } else if (_appointmentInfo.status == 7) {
-        orderStatus = 'Delayed'.tr;
-        savedStatus = 'Delayed'.tr;
-      } else if (_appointmentInfo.status == 8) {
-        orderStatus = 'Pending Payment'.tr;
-      }
-      await _refreshPaymentStatus();
-      // update();
-    } else {
-      ApiChecker.checkApi(response);
+
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-
-    update();
   }
 
   Future<void> _refreshPaymentStatus() async {
@@ -206,45 +210,26 @@ class OrderDetailsController extends GetxController implements GetxService {
       return;
     }
 
-    // Preferred: payments/getPaymentOptions {uid, book_id}
-    await _loadCountryPaymentMethods();
+    // The country flags decide what the payment options may show.
+    final country = _loadCountryPaymentMethods();
     final optionsResponse = await parser.getPaymentOptions(
       customerUid: customerUid,
       bookId: id,
     );
-    if (optionsResponse.statusCode == 200 && optionsResponse.body is Map) {
-      final body = Map<String, dynamic>.from(optionsResponse.body);
-      final data = body['data'];
-      if (data is Map) {
-        _applyPaymentModel(
-            PaymentOptionsModel.fromJson(Map<String, dynamic>.from(data)));
-        return;
-      }
+    await country;
+    final data = optionsResponse.jsonMap['data'];
+    if (optionsResponse.isSuccess && data is Map) {
+      _applyPaymentModel(PaymentOptionsModel.fromJson(ApiService.parseMap(data)));
+      return;
     }
-
-    // Fallback: payments/getStatus {uid, book_id}
-    final payStatusResponse = await parser.getPaymentStatus(
-      customerUid: customerUid,
-      bookId: id,
-    );
-    if (payStatusResponse.statusCode == 200 && payStatusResponse.body is Map) {
-      final body = Map<String, dynamic>.from(payStatusResponse.body);
-      final data = body['data'];
-      if (data is Map) {
-        _applyPaymentModel(
-            PaymentOptionsModel.fromJson(Map<String, dynamic>.from(data)));
-        return;
-      }
-    }
-
     await _refreshAppointmentStatusFallback();
   }
 
   Future<void> _loadCountryPaymentMethods() async {
     try {
       final response = await parser.getPaymentsByCountry();
-      if (response.statusCode != 200 || response.body is! Map) return;
-      final body = Map<String, dynamic>.from(response.body);
+      if (!response.isSuccess || response.body is! Map) return;
+      final body = response.jsonMap;
       final data = body['data'];
       if (data is! Map) return;
       countryPayments =
@@ -261,8 +246,8 @@ class OrderDetailsController extends GetxController implements GetxService {
 
   Future<void> _refreshAppointmentStatusFallback() async {
     final statusResponse = await parser.getAppointmentStatus({"id": id});
-    if (statusResponse.statusCode == 200 && statusResponse.body is Map) {
-      final body = Map<String, dynamic>.from(statusResponse.body);
+    if (statusResponse.isSuccess && statusResponse.body is Map) {
+      final body = statusResponse.jsonMap;
       final data = body['data'];
       if (data is Map) {
         _applyPaymentModel(
@@ -344,7 +329,7 @@ class OrderDetailsController extends GetxController implements GetxService {
       // 1) Mark appointment Completed (status = 4)
       final updateBody = {"id": id, "status": status};
       final updateResponse = await parser.updateAppointments(updateBody);
-      if (updateResponse.statusCode != 200) {
+      if (!updateResponse.isSuccess) {
         _hideLoadingDialog();
         ApiChecker.checkApi(updateResponse);
         update();
@@ -355,8 +340,8 @@ class OrderDetailsController extends GetxController implements GetxService {
       bool isPaid = false;
       bool canPayNow = false;
       final statusResponse = await parser.getAppointmentStatus({"id": id});
-      if (statusResponse.statusCode == 200 && statusResponse.body is Map) {
-        final body = Map<String, dynamic>.from(statusResponse.body);
+      if (statusResponse.isSuccess && statusResponse.body is Map) {
+        final body = statusResponse.jsonMap;
         final data = body['data'];
         if (data is Map) {
           final statusData = Map<String, dynamic>.from(data);
@@ -381,8 +366,8 @@ class OrderDetailsController extends GetxController implements GetxService {
           customerUid: customerUid,
           bookId: id,
         );
-        if (optionsResponse.statusCode == 200 && optionsResponse.body is Map) {
-          final body = Map<String, dynamic>.from(optionsResponse.body);
+        if (optionsResponse.isSuccess && optionsResponse.body is Map) {
+          final body = optionsResponse.jsonMap;
           final data = body['data'];
           if (data is Map) {
             _applyPaymentModel(
@@ -408,7 +393,7 @@ class OrderDetailsController extends GetxController implements GetxService {
       final completeResponse = await parser.completionAppointments(completeBody);
       _hideLoadingDialog();
 
-      if (completeResponse.statusCode == 200) {
+      if (completeResponse.isSuccess) {
         successToast('Appointment completed'.tr);
         if (!isPaid && canPayNow) {
           successToast(
@@ -456,9 +441,9 @@ class OrderDetailsController extends GetxController implements GetxService {
     try {
       final response = await parser.markCashPaid(bookId: id, remarks: remarks);
       _hideLoadingDialog();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         if (response.body is Map) {
-          final body = Map<String, dynamic>.from(response.body);
+          final body = response.jsonMap;
           final data = body['data'];
           if (data is Map) {
             _applyPaymentModel(
@@ -478,8 +463,8 @@ class OrderDetailsController extends GetxController implements GetxService {
           appointmentPaymentStatus = 'paid';
         }
         successToast(
-            response.body is Map && response.body['message'] != null
-                ? response.body['message'].toString()
+            response.body is Map && response.jsonMap['message'] != null
+                ? response.jsonMap['message'].toString()
                 : 'Cash payment marked as received'.tr);
         _goBackToHistory();
       } else {
@@ -495,21 +480,26 @@ class OrderDetailsController extends GetxController implements GetxService {
   }
 
   Future<void> getStaffById(int staffId) async {
-    var response = await parser.getByID({"id": staffId});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      _stylistInfo = StylistModel();
-      var body = myMap['data'];
-      StylistModel info = StylistModel.fromJson(body);
-      _stylistInfo = info;
-      staffName = "${_stylistInfo.firstName} ${_stylistInfo.lastName}";
+    try {
+      var response = await parser.getByID({"id": staffId});
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        _stylistInfo = StylistModel();
+        var body = myMap['data'];
+        StylistModel info = StylistModel.fromJson(body);
+        _stylistInfo = info;
+        staffName = "${_stylistInfo.firstName} ${_stylistInfo.lastName}";
 
+        update();
+      } else {
+        ApiChecker.checkApi(response);
+      }
       update();
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      update();
     }
-    update();
   }
 
   Future<void> onUpdateAppointmentStatus(int status) async {
@@ -518,7 +508,7 @@ class OrderDetailsController extends GetxController implements GetxService {
       var body = {"id": id, "status": status};
       Response response = await parser.updateAppointments(body);
       _hideLoadingDialog();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         successToast('Status Updated'.tr);
         _goBackToHistory();
       } else {
@@ -534,22 +524,26 @@ class OrderDetailsController extends GetxController implements GetxService {
   }
 
   Future<void> getBySalonId() async {
-    var response = await parser
-        .getBySalonId({"id": parser.sharedPreferencesManager.getString('uid')});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _salonList = [];
-      body.forEach((element) {
-        SalonModel salon = SalonModel.fromJson(element);
-        _salonList.add(salon);
-        debugPrint(response.bodyString.toString());
-      });
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      var response = await parser
+          .getBySalonId({"id": parser.sharedPreferencesManager.getString('uid')});
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _salonList = [];
+        ApiService.asMapList(body).forEach((element) {
+          SalonModel salon = SalonModel.fromJson(element);
+          _salonList.add(salon);
+        });
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      update();
     }
-    update();
   }
 
   Future<void> onCompleteDialog(int status) async {
@@ -1102,8 +1096,9 @@ class OrderDetailsController extends GetxController implements GetxService {
       barrierDismissible: true,
       builder: (BuildContext context) {
         return PremiumBillSelectionDialog(
-          customerBillUrl: invoiceURL,
-          commissionBillUrl: invoiceURLCommission,
+          orderId: id,
+          customerBill: InvoiceType.appointment,
+          commissionBill: InvoiceType.appointmentCommission,
         );
       },
     );
@@ -1236,13 +1231,15 @@ class OrderDetailsController extends GetxController implements GetxService {
 }
 
 class PremiumBillSelectionDialog extends StatefulWidget {
-  final String customerBillUrl;
-  final String commissionBillUrl;
+  final int orderId;
+  final InvoiceType customerBill;
+  final InvoiceType commissionBill;
 
   const PremiumBillSelectionDialog({
     Key? key,
-    required this.customerBillUrl,
-    required this.commissionBillUrl,
+    required this.orderId,
+    required this.customerBill,
+    required this.commissionBill,
   }) : super(key: key);
 
   @override
@@ -1294,13 +1291,20 @@ class _PremiumBillSelectionDialogState extends State<PremiumBillSelectionDialog>
     super.dispose();
   }
 
-  Future<void> launchInBrowser(String urlInfo) async {
-    var url = Uri.parse(urlInfo);
-    if (!await launchUrl(
-      url,
-      mode: LaunchMode.externalApplication,
-    )) {
-      throw 'Could not launch $url';
+  bool _opening = false;
+
+  Future<void> _openBill(InvoiceType type) async {
+    if (_opening) return;
+    _opening = true;
+    final orderId = widget.orderId;
+    Navigator.of(context).pop();
+    try {
+      final error = await AppLoader.run(
+        () => InvoiceLink.open(type, orderId),
+      );
+      if (error != null) showToast(error);
+    } catch (_) {
+      showToast('Could not open the bill');
     }
   }
 
@@ -1366,15 +1370,7 @@ class _PremiumBillSelectionDialogState extends State<PremiumBillSelectionDialog>
                             icon: Icons.account_balance_wallet_rounded,
                             color: const Color(0xFF60A5FA),
                             delay: 100,
-                            onTap: () async {
-                              Navigator.of(context).pop();
-                              try {
-                                await launchInBrowser(widget.customerBillUrl);
-                              } catch (e) {
-                                _showErrorSnackBar(
-                                    context, 'Failed to open customer bill');
-                              }
-                            },
+                            onTap: () => _openBill(widget.customerBill),
                           ),
                           const SizedBox(height: 12),
                           _buildBillOption(
@@ -1384,15 +1380,7 @@ class _PremiumBillSelectionDialogState extends State<PremiumBillSelectionDialog>
                             icon: Icons.show_chart_rounded,
                             color: const Color(0xFFF472B6),
                             delay: 200,
-                            onTap: () async {
-                              Navigator.of(context).pop();
-                              try {
-                                await launchInBrowser(widget.commissionBillUrl);
-                              } catch (e) {
-                                _showErrorSnackBar(
-                                    context, 'Failed to open commission bill');
-                              }
-                            },
+                            onTap: () => _openBill(widget.commissionBill),
                           ),
                           const SizedBox(height: 16),
                         ],
@@ -1513,51 +1501,4 @@ class _PremiumBillSelectionDialogState extends State<PremiumBillSelectionDialog>
       },
     );
   }
-
-  void _showErrorSnackBar(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.error_outline_rounded, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-                child: Text(message, style: const TextStyle(fontFamily: 'regular', fontSize: 13))),
-          ],
-        ),
-        backgroundColor: const Color(0xFFEF4444),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-}
-
-void showPremiumBillSelectionDialog(BuildContext context) {
-  showGeneralDialog(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black.withOpacity(0.7),
-    transitionDuration: const Duration(milliseconds: 300),
-    pageBuilder: (context, animation, secondaryAnimation) {
-      return const PremiumBillSelectionDialog(
-        customerBillUrl: 'https://example.com/customer-bill',
-        commissionBillUrl: 'https://example.com/commission-bill',
-      );
-    },
-    transitionBuilder: (context, animation, secondaryAnimation, child) {
-      return FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutQuad),
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.92, end: 1.0).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOutQuad),
-          ),
-          child: child,
-        ),
-      );
-    },
-  );
 }
