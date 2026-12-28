@@ -23,9 +23,9 @@ class IndividualProfileParser {
       body,
       token,
     );
-    if (response.statusCode == 200 &&
+    if (response.isSuccess &&
         response.body is Map &&
-        response.body['data'] is Map) {
+        response.jsonMap['data'] is Map) {
       return response;
     }
     return apiService.postPrivate(

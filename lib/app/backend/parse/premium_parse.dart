@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 /*Papabear*/
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
@@ -81,7 +82,7 @@ class PremiumParser {
   }
 
   Future<Response> postSalonUpgrade(String premium) async {
-    print('salon id -${sharedPreferencesManager.getString('uid')}');
+    debugPrint('salon id -${sharedPreferencesManager.getString('uid')}');
 
     var response = await apiService.postPrivate(
         AppConstants.upgradeSalon,

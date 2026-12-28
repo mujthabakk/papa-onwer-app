@@ -15,10 +15,8 @@ class AdsManagingParser {
   String get token => sharedPreferencesManager.getString('token') ?? '';
 
   Future<Response> onSubmit(dynamic body) async {
-    var response =
-        await apiService.postPrivate(AppConstants.createAds, body, token);
-    if (response.statusCode == 200) return response;
-    return apiService.postPrivate(AppConstants.partnerAdsCreate, body, token);
+    // One call only: partner-ads/create saves the same ad again.
+    return apiService.postPrivate(AppConstants.createAds, body, token);
   }
 
   Future<Response> getServiceByID(var body) async {

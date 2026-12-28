@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 import 'package:get/get.dart';
@@ -23,7 +24,7 @@ class HolidayParser {
   Future<Response> markHoliday(String date, int status) async {
     var response;
 
-    print('status $status');
+    debugPrint('status $status');
 
     response = await apiService.postPrivate(
         AppConstants.markHoliday,

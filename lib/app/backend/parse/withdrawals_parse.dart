@@ -1,4 +1,3 @@
-import 'package:image_picker/image_picker.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 import 'package:get/get.dart';
@@ -10,24 +9,6 @@ class WithdrawalsParser {
 
   WithdrawalsParser(
       {required this.sharedPreferencesManager, required this.apiService});
-
-  Future<Response> onSubmit(dynamic body) async {
-    var response = await apiService.postPrivate(AppConstants.createAds, body,
-        sharedPreferencesManager.getString('token') ?? '');
-    return response;
-  }
-
-  Future<Response> getServiceByID(var body) async {
-    var response = await apiService.postPrivate(AppConstants.getServiceByID,
-        body, sharedPreferencesManager.getString('token') ?? '');
-    return response;
-  }
-
-  Future<Response> postDeleteAd(var body) async {
-    var response = await apiService.postPrivate(AppConstants.deleteAds, body,
-        sharedPreferencesManager.getString('token') ?? '');
-    return response;
-  }
 
   Future<Response> getWithdrawalHistoryDate(var body) async {
     var response = await apiService.postPrivate(
@@ -47,11 +28,6 @@ class WithdrawalsParser {
     var response = await apiService.postPrivate(AppConstants.withdrawalsCreate,
         body, sharedPreferencesManager.getString('token') ?? '');
     return response;
-  }
-
-  Future<Response> uploadImage(XFile data) async {
-    return await apiService
-        .uploadFiles(AppConstants.uploadImage, [MultipartBody('image', data)]);
   }
 
   String getUID() {

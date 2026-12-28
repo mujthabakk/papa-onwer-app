@@ -14,22 +14,17 @@ class LocaleParser {
 
   String? getUid() => sharedPreferencesManager.getString('uid');
 
-  String _withUid(String uri) {
-    final uid = getUid();
-    if (uid == null || uid.isEmpty) return uri;
-    return uri.contains('?') ? '$uri&uid=$uid' : '$uri?uid=$uid';
-  }
-
   Future<Response> getLanguages() async {
     return apiService.postPublic(AppConstants.localeGetLanguages, {});
   }
 
   Future<Response> getConfig({required String lang, String? country}) async {
-    var uri = AppConstants.localeGetConfig;
-    if (country != null && country.isNotEmpty) {
-      uri = '$uri?country=$country';
-    }
-    return apiService.getPublic(_withUid(uri));
+    // POST keeps the uid out of server and proxy logs.
+    final uid = getUid() ?? '';
+    return apiService.postPublic(AppConstants.localeGetConfig, {
+      if (country != null && country.isNotEmpty) 'country': country,
+      if (uid.isNotEmpty) 'uid': uid,
+    });
   }
 
   Future<Response> getUiStrings({required String lang}) async {
@@ -42,27 +37,20 @@ class LocaleParser {
     required String lang,
     String? country,
   }) async {
-    var uri = AppConstants.getActiveCountries;
-    final qs = <String>[];
-    if (country != null && country.isNotEmpty) {
-      qs.add('country=$country');
-    }
-    if (lang.isNotEmpty) {
-      qs.add('lang=$lang');
-    }
-    if (qs.isNotEmpty) {
-      uri = '$uri?${qs.join('&')}';
-    }
-    return apiService.getPublic(uri);
+    return apiService.getPublic(ApiService.withQuery(
+      AppConstants.getActiveCountries,
+      {'country': country, 'lang': lang},
+    ));
   }
 
   Future<Response> getActiveStates({
     required String lang,
     required String country,
   }) async {
-    return apiService.getPublic(
-      '${AppConstants.getActiveStates}?country=$country',
-    );
+    return apiService.getPublic(ApiService.withQuery(
+      AppConstants.getActiveStates,
+      {'country': country},
+    ));
   }
 
   Future<Response> getAppSettingsByLanguageId({required String lang}) async {
@@ -105,7 +93,7 @@ class LocaleParser {
       return const Response(statusCode: 0);
     }
     return apiService.postPrivate(
-      AppConstants.updateFCM,
+      AppConstants.profileUpdate,
       {
         'id': userId,
         'language': language,

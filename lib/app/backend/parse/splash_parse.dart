@@ -33,10 +33,7 @@ class SplashParser {
         },
       );
     }
-    final uri = (uid != null && uid.isNotEmpty)
-        ? '${AppConstants.getAppSettings}?uid=$uid'
-        : AppConstants.getAppSettings;
-    return apiService.getPublic(uri);
+    return apiService.getPublic(AppConstants.getAppSettings);
   }
 
   String getLanguagesCode() {

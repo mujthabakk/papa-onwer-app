@@ -81,7 +81,7 @@ class LoginParser {
 
   Future<Response> updateProfile(var body, var token) async {
     var response =
-        await apiService.postPrivate(AppConstants.updateFCM, body, token);
+        await apiService.postPrivate(AppConstants.profileUpdate, body, token);
     return response;
   }
 
@@ -98,9 +98,9 @@ class LoginParser {
     sharedPreferencesManager.putString('language', code);
   }
 
-  void saveCredentials(String email, String password) {
-    sharedPreferencesManager.putString('saved_email', email);
-    sharedPreferencesManager.putString('saved_password', password);
+  /// Only the email / phone is remembered, never the password.
+  void saveLoginName(String value) {
+    sharedPreferencesManager.putString('saved_email', value);
     sharedPreferencesManager.putBool('remember_login', true);
   }
 
@@ -108,18 +108,8 @@ class LoginParser {
     return sharedPreferencesManager.getString('saved_email') ?? '';
   }
 
-  String getSavedPassword() {
-    return sharedPreferencesManager.getString('saved_password') ?? '';
-  }
-
   bool rememberLogin() {
     return sharedPreferencesManager.getBool('remember_login');
-  }
-
-  void clearCredentials() {
-    sharedPreferencesManager.clearKey('saved_email');
-    sharedPreferencesManager.clearKey('saved_password');
-    sharedPreferencesManager.clearKey('remember_login');
   }
 
   bool haveLoggedIn() {

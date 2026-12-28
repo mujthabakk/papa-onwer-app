@@ -28,14 +28,12 @@ class AppConstants {
   static const String commonNotificationAll = 'api/v1/notifications/all';
   static const String readNotificationAll = 'api/v1/notifications/read';
   static const String createAds = 'api/v1/ads/create';
-  static const String partnerAdsCreate = 'api/v1/partner-ads/create';
   static const String listAds = 'api/v1/ads/getAllAdded';
   static const String deleteAds = 'api/v1/ads/destroy';
   static const String updateAds = 'api/v1/ads/update';
   static const String getAdPlans = 'api/v1/ads/getPlans';
 
   static const String getAllNotification = 'api/v1/notifications/all';
-  static const String setNotificationStatus = 'api/v1/notifications/read';
 
   static const String getAllFacilities = 'api/v1/facilities/getAll';
 
@@ -71,18 +69,6 @@ class AppConstants {
   static const String productCouponsUpdate = 'api/v1/product_offers/update';
   static const String productCouponsDestroy = 'api/v1/product_offers/destroy';
 
-  static const String timedOffersGetPartnerCampaigns =
-      'api/v1/timed_offers/getPartnerCampaigns';
-  static const String timedOffersPartnerCreate =
-      'api/v1/timed_offers/partnerCreate';
-  static const String timedOffersPartnerUpdate =
-      'api/v1/timed_offers/partnerUpdate';
-  static const String timedOffersGetPartnerItems =
-      'api/v1/timed_offers/getPartnerItems';
-  static const String timedOffersGetPartnerOffer =
-      'api/v1/timed_offers/getPartnerOffer';
-  static const String timedOffersUpdateItem = 'api/v1/timed_offers/updateItem';
-  static const String timedOffersRemoveItem = 'api/v1/timed_offers/removeItem';
 
   static const String couponsUpdate = 'api/v1/offers/update';
   static const String couponsDestroy = 'api/v1/offers/destroy';
@@ -93,7 +79,6 @@ class AppConstants {
 
   static const String upgradeSalon = 'api/v1/salon/upgrade';
   static const String upgradeFreelancer = 'api/v1/individual/upgrade';
-  static const String upgradeGetPlans = 'api/v1/upgrade/getPlans';
   static const String upgradePlans = 'api/v1/upgrade/plans';
   static const String upgradeCreatePaymentLink =
       'api/v1/upgrade/generatePaymentUrl';
@@ -102,7 +87,6 @@ class AppConstants {
   static const String partnerUpgradeGetMyStatus =
       'api/v1/partner/upgrade/getMyStatus';
   static const String profileGetById = 'api/v1/profile/getByID';
-  static const String profileGetOwnerInfo = 'api/v1/profile/getOwnerInfo';
   static const String getTaxAvailability = 'api/v1/pricing/getTaxAvailability';
 
   static const String getAppSettings = 'api/v1/settings/getDefault';
@@ -114,7 +98,7 @@ class AppConstants {
   static const String verifyPhone = 'api/v1/otp/verifyPhone';
   static const String loginWithMobileToken = 'api/v1/auth/loginWithMobileOtp';
   static const String openFirebaseVerification = 'api/v1/auth/firebaseauth?';
-  static const String updateFCM = 'api/v1/profile/update';
+  static const String profileUpdate = 'api/v1/profile/update';
   static const String verifyOTP = 'api/v1/otp/verifyOTP';
   static const String categories = 'api/v1/category/getAll';
   static const String getSelectedCategories =
@@ -131,47 +115,23 @@ class AppConstants {
   static const String productCategoriesGetAll =
       'api/v1/product_categories/getAll';
   static const String productsGetList = 'api/v1/products/getList';
-  static const String productsGetSellerList = 'api/v1/products/getSellerList';
   static const String productsAddStock = 'api/v1/products/addStock';
-  static const String productsUpdateStock = 'api/v1/products/updateStock';
-  static const String productsUploadImages = 'api/v1/products/uploadImages';
   static const String unitsGetAll = 'api/v1/units/getAll';
-  static const String productsGetUnits = 'api/v1/products/getUnits';
   static const String productsGetPaymentMethods =
       'api/v1/products/getPaymentMethods';
   static const String productHistoryGetByProduct =
       'api/v1/product_history/getByProduct';
   static const String productHistoryGetMyList =
       'api/v1/product_history/getMyList';
-  static const String productMeasurementsGetAll =
-      'api/v1/product_measurements/getAll';
-  static const String productMeasurementsGetActive =
-      'api/v1/product_measurements/getActive';
-  static const String measurementsGetAll = 'api/v1/measurements/getAll';
-  static const String productUserMeasurementsGetAll =
-      'api/v1/product_user/measurements/getAll';
   static const String productsGetForm = 'api/v1/products/getForm';
-  static const String productsGetAddForm = 'api/v1/products/getAddForm';
-  static const String productsCreateManyAlias = 'api/v1/products/createMany';
-  static const String productCreate = 'api/v1/product/create';
-  static const String productUserCreate = 'api/v1/product_user/create';
-  static const String productCategoriesGetHome =
-      'api/v1/product_categories/getHome';
   static const String productCategoriesCreate =
       'api/v1/product_categories/create';
-  static const String productCategoriesGetById =
-      'api/v1/product_categories/getById';
-  static const String productCategoriesUpdate =
-      'api/v1/product_categories/update';
   static const String getSubCateById =
       'api/v1/product_sub_categories/getFromCateId';
   static const String productSubCategoriesCreate =
       'api/v1/product_sub_categories/create';
   static const String createProducts = 'api/v1/products/create';
   static const String createProductsMany = 'api/v1/products/createMultiple';
-  static const String productsGetHome = 'api/v1/products/getHome';
-  static const String productsGetHomeAlias = 'api/v1/product/getHome';
-  static const String productUserGetHome = 'api/v1/product_user/getHome';
   static const String getProductWFreelancer =
       'api/v1/products/getWithFreelancers';
   static const String destroyProduct = 'api/v1/products/destroy';
@@ -179,21 +139,11 @@ class AppConstants {
   static const String getProductById = 'api/v1/products/getById';
   /// Order-value delivery slabs (PDF: PRODUCT_DELIVERY_CHARGE_MOBILE_API).
   static const String productsCartAmount = 'api/v1/products/cartAmount';
-  static const String productsGetCartAmount = 'api/v1/products/getCartAmount';
-  static const String productCartAmount = 'api/v1/product/cartAmount';
   static const String partnerAffiliates = 'api/v1/products/partnerAffiliates';
   static const String productsUpdateStatus = 'api/v1/products/updateStatus';
   static const String productsUpdateHome = 'api/v1/products/updateHome';
-  static const String getFreelancerProductOrders =
-      'api/v1/product_order/getFreelancerOrder';
   static const String getComboProductOrders =
       'api/v1/product_order/getComboOrders';
-  static const String getComboProductOrderList =
-      'api/v1/combo_product_order/getList';
-  static const String getComboFreelancerOrders =
-      'api/v1/combo_product_order/getFreelancerOrder';
-  static const String getComboSalonOrders =
-      'api/v1/combo_product_order/getSalonOrders';
   static const String createTimeSlot = 'api/v1/timeslots/create';
   static const String getTimeSlotById = 'api/v1/timeslots/getByUid';
   static const String getSlotInfoById = 'api/v1/timeslots/getById';
@@ -213,7 +163,7 @@ class AppConstants {
   static const String createSpecialist = 'api/v1/specialist/create';
   static const String getBySalonId = 'api/v1/specialist/getBySalonID';
   static const String getById = 'api/v1/specialist/getById';
-  static const String updateSalon = 'api/v1/specialist/update';
+  static const String specialistUpdate = 'api/v1/specialist/update';
   static const String destroySalon = 'api/v1/specialist/destroy';
   static const String createPackages = 'api/v1/packages/create';
   static const String getPackagesBySalonId = 'api/v1/packages/getBySalonID';
@@ -274,47 +224,27 @@ class AppConstants {
   static const String paymentSocketConfig = 'api/v1/payments/socketConfig';
   static const String previousAppointments = 'api/v1/appointments/getPrevious';
 
-  static const String getProductOrderInfo = 'api/v1/product_order/getInfoOwner';
   static const String updateProductOrder = 'api/v1/product_order/update';
   static const String productOrderGetStatus = 'api/v1/product_order/getStatus';
   static const String productOrderGetTracking =
       'api/v1/product_order/getTracking';
-  static const String productOrderGetTrackingDetails =
-      'api/v1/product_order/getTrackingDetails';
   static const String productOrderUpdateStatus =
       'api/v1/product_order/updateStatus';
   static const String productOrderUpdateTracking =
       'api/v1/product_order/updateTracking';
   static const String productOrderGetById = 'api/v1/product_order/getById';
-  // static const String getAppointmentInvoice =
-  //     'api/v1/appointments/orderInvoice?id=';
-
-  static const String getAppointmentInvoice =
-      'api/v1/appointments/printInvoice?id=';
-  static const String getAppointmentInvoiceCommision =
-      'api/v1/appointments/printCommissionInvoice?id=';
-
-  // static const String getProductOrderInvoice =
-  //     'api/v1/product_order/orderInvoice?id=';
-
-  static const String getProductOrderInvoice =
-      'api/v1/product_order/printInvoice?id=';
-
-  static const String getProductInvoiceCommision =
-      'api/v1/product_order/printCommissionInvoice?id=';
+  /// Returns a short-lived signed bill link. Never put the token in a URL.
+  static const String invoiceGetLink = 'api/v1/invoices/getLink';
 
   static const String logout = 'api/v1/profile/logout';
 
   static const String verifyEmail = 'api/v1/auth/verifyEmail';
   static const String verifyPhoneRegister = 'api/v1/auth/verifyPhone';
-  static const String verifyOTPEmail = 'api/v1/otp/verifyOTP';
   static const String getActiveCountries = 'api/v1/cities/getActiveCountries';
   static const String getHomeCities = 'api/v1/cities/getActiveCities';
   static const String checkPhoneExist = 'api/v1/auth/checkPhoneExist';
   static const String saveMyRequest = 'api/v1/register_request/save';
   static const String registerGetTypes = 'api/v1/register_request/getTypes';
-  static const String registerGetTypesAlias = 'api/v1/register/getTypes';
-  static const String authGetUserTypes = 'api/v1/auth/getUserTypes';
   static const String getMyReviews = 'api/v1/owner_reviews/getMyReviews';
   static const String getDelete = 'api/v1/user/delete-account';
 
@@ -323,7 +253,6 @@ class AppConstants {
   static const String updateComplaints = 'api/v1/complaints/update';
 
   static const String partnerGetHomeAds = 'api/v1/partner/getHomeAds';
-  static const String partnerAdsGetHome = 'api/v1/partner-ads/getHome';
   static const String getBannerData = 'api/v1/partner-ads/getAll';
   static const String salonDetails = 'api/v1/salon/salonDetails';
   static const String individualDetails = 'api/v1/individual/individualDetails';
