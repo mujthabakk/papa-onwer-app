@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:jiffy/jiffy.dart';
@@ -159,251 +160,133 @@ class AnalyticsController extends GetxController implements GetxService {
     getAllStatsProducts(); // products
   }
 
-  Future<void> getStats() async {
-    debugPrint('month name' + monthName.toString());
-    _list = [];
-    _chartTotal = [];
-    Response response = await parser.getStats(monthName, pickerYear);
-    dailyApiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      body.forEach((element) {
-        AnalyticsModel data = AnalyticsModel.fromJson(element);
-        _list.add(data);
-      });
+  final Map<String, int> _requestIds = {};
 
-      if (myMap['success'] == true) {
-        debugPrint('ok');
+  /// Loads one tab. Rows are built first and shown in one go, and an answer is
+  /// dropped when the user already moved to another month or year.
+  Future<void> _loadStats<T>({
+    required String key,
+    required Future<Response> Function() request,
+    required T Function(Map<String, dynamic>) fromJson,
+    required void Function(
+            List<T> rows, List<double> chart, String total, String average)
+        onLoaded,
+    required VoidCallback onDone,
+  }) async {
+    final requestId = (_requestIds[key] ?? 0) + 1;
+    _requestIds[key] = requestId;
+    bool isStale() => isClosed || _requestIds[key] != requestId;
 
-        myMap['chart']['total'].forEach((element) {
-          _chartTotal.add(double.parse(element.toString()));
-        });
-        List<double> countTotal = <double>[];
-
-        myMap['chart']['data'].forEach((element) {
-          countTotal.add(double.parse(element.toString()));
-        });
-
-        double sum = chartTotal.fold(0, (p, c) => p + c);
-        double average = sum / countTotal.fold(0, (p, c) => p + c);
-
-        totalPrice = sum.toStringAsFixed(2).toString();
-        averagePrice = average.toStringAsFixed(2).toString();
-
-        debugPrint(totalPrice.toString());
-        debugPrint(averagePrice.toString());
+    try {
+      final response = await request();
+      if (isStale()) return;
+      if (!response.isSuccess) {
+        onLoaded([], [], '', '');
+        ApiChecker.checkApi(response);
+        return;
       }
-    } else {
-      ApiChecker.checkApi(response);
+      final body = response.jsonMap;
+      final chart = ApiService.parseMap(body['chart']);
+      final totals = _toDoubles(chart['total']);
+      final sum = totals.fold<double>(0, (p, c) => p + c);
+      final count = _toDoubles(chart['data']).fold<double>(0, (p, c) => p + c);
+      onLoaded(
+        ApiService.asMapList(body['data']).map(fromJson).toList(),
+        totals,
+        sum.toStringAsFixed(2),
+        (count == 0 ? 0.0 : sum / count).toStringAsFixed(2),
+      );
+    } catch (e, stack) {
+      if (!isStale()) ApiChecker.onError(e, stack);
+    } finally {
+      if (!isStale()) {
+        onDone();
+        update();
+      }
     }
-    update();
   }
 
-  Future<void> getStatsProducts() async {
-    debugPrint(monthNameProducts.toString());
-    _listProducts = [];
-    _chartTotalProducts = [];
-    Response response =
-        await parser.getStatsProducts(monthNameProducts, pickerYearProducts);
-    dailyApiCalledProducts = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      body.forEach((element) {
-        AnalyticsModel data = AnalyticsModel.fromJson(element);
-        _listProducts.add(data);
-      });
-      if (myMap['success'] == true) {
-        debugPrint('ok');
+  List<double> _toDoubles(dynamic value) => ApiService.asList(value)
+      .map((item) => double.tryParse(item.toString()) ?? 0)
+      .toList();
 
-        myMap['chart']['total'].forEach((element) {
-          _chartTotalProducts.add(double.parse(element.toString()));
-        });
+  Future<void> getStats() => _loadStats<AnalyticsModel>(
+        key: 'getStats',
+        request: () => parser.getStats(monthName, pickerYear),
+        fromJson: AnalyticsModel.fromJson,
+        onLoaded: (rows, chart, total, average) {
+          _list = rows;
+          _chartTotal = chart;
+          totalPrice = total;
+          averagePrice = average;
+        },
+        onDone: () => dailyApiCalled = true,
+      );
 
-        List<double> countTotal = <double>[];
-        myMap['chart']['data'].forEach((element) {
-          countTotal.add(double.parse(element.toString()));
-        });
+  Future<void> getStatsProducts() => _loadStats<AnalyticsModel>(
+        key: 'getStatsProducts',
+        request: () => parser.getStatsProducts(monthNameProducts, pickerYearProducts),
+        fromJson: AnalyticsModel.fromJson,
+        onLoaded: (rows, chart, total, average) {
+          _listProducts = rows;
+          _chartTotalProducts = chart;
+          totalPriceProducts = total;
+          averagePriceProducts = average;
+        },
+        onDone: () => dailyApiCalledProducts = true,
+      );
 
-        double sum = chartTotalProducts.fold(0, (p, c) => p + c);
-        double average = sum / countTotal.fold(0, (p, c) => p + c);
+  Future<void> getMonthsStats() => _loadStats<MonthAnalyticsModel>(
+        key: 'getMonthsStats',
+        request: () => parser.getMonthsStatus(currenyYear),
+        fromJson: MonthAnalyticsModel.fromJson,
+        onLoaded: (rows, chart, total, average) {
+          _monthList = rows;
+          _chartMonthTotal = chart;
+          totalPriceMonth = total;
+          averagePriceMonth = average;
+        },
+        onDone: () => monthlyApiCalled = true,
+      );
 
-        totalPriceProducts = sum.toStringAsFixed(2).toString();
-        averagePriceProducts = average.toStringAsFixed(2).toString();
+  Future<void> getMonthsStatsProducts() => _loadStats<MonthAnalyticsModel>(
+        key: 'getMonthsStatsProducts',
+        request: () => parser.getMonthsStatusProducts(currenyYearProducts),
+        fromJson: MonthAnalyticsModel.fromJson,
+        onLoaded: (rows, chart, total, average) {
+          _monthListProducts = rows;
+          _chartMonthTotalProducts = chart;
+          totalPriceMonthProducts = total;
+          averagePriceMonthProducts = average;
+        },
+        onDone: () => monthlyApiCalledProducts = true,
+      );
 
-        debugPrint(totalPriceProducts.toString());
-        debugPrint(averagePriceProducts.toString());
-      }
-    } else {
-      ApiChecker.checkApi(response);
-    }
-    update();
-  }
+  Future<void> getAllStats() => _loadStats<YearlyAnalyticsModel>(
+        key: 'getAllStats',
+        request: () => parser.getAllStats(),
+        fromJson: YearlyAnalyticsModel.fromJson,
+        onLoaded: (rows, chart, total, average) {
+          _yearlyList = rows;
+          _chartYearlyTotal = chart;
+          totalPriceYearly = total;
+          averagePriceYearly = average;
+        },
+        onDone: () => yearlyApiCalled = true,
+      );
 
-  Future<void> getMonthsStats() async {
-    _monthList = [];
-    _chartMonthTotal = [];
-    update();
-    Response response = await parser.getMonthsStatus(currenyYear);
-    monthlyApiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      body.forEach((element) {
-        MonthAnalyticsModel data = MonthAnalyticsModel.fromJson(element);
-        _monthList.add(data);
-      });
-      debugPrint('months data');
-      debugPrint(monthList.length.toString());
-      if (myMap['success'] == true) {
-        debugPrint('ok');
-        myMap['chart']['total'].forEach((element) {
-          _chartMonthTotal.add(double.parse(element.toString()));
-        });
-
-        List<double> countTotal = <double>[];
-        myMap['chart']['data'].forEach((element) {
-          countTotal.add(double.parse(element.toString()));
-        });
-        double sum = chartMonthTotal.fold(0, (p, c) => p + c);
-        double average = sum / countTotal.fold(0, (p, c) => p + c);
-
-        totalPriceMonth = sum.toStringAsFixed(2).toString();
-        averagePriceMonth = average.toStringAsFixed(2).toString();
-
-        debugPrint(totalPriceMonth.toString());
-        debugPrint(averagePriceMonth.toString());
-      }
-    } else {
-      ApiChecker.checkApi(response);
-    }
-    update();
-  }
-
-  Future<void> getMonthsStatsProducts() async {
-    _monthListProducts = [];
-    _chartMonthTotalProducts = [];
-    update();
-    Response response =
-        await parser.getMonthsStatusProducts(currenyYearProducts);
-    monthlyApiCalledProducts = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      body.forEach((element) {
-        MonthAnalyticsModel data = MonthAnalyticsModel.fromJson(element);
-        _monthListProducts.add(data);
-      });
-      debugPrint('months data');
-      debugPrint(monthListProducts.length.toString());
-      if (myMap['success'] == true) {
-        debugPrint('ok');
-        myMap['chart']['total'].forEach((element) {
-          _chartMonthTotalProducts.add(double.parse(element.toString()));
-        });
-
-        List<double> countTotal = <double>[];
-        myMap['chart']['data'].forEach((element) {
-          countTotal.add(double.parse(element.toString()));
-        });
-
-        double sum = chartMonthTotalProducts.fold(0, (p, c) => p + c);
-        double average = sum / countTotal.fold(0, (p, c) => p + c);
-
-        totalPriceMonthProducts = sum.toStringAsFixed(2).toString();
-        averagePriceMonthProducts = average.toStringAsFixed(2).toString();
-
-        debugPrint(totalPriceMonthProducts.toString());
-        debugPrint(averagePriceMonthProducts.toString());
-      }
-    } else {
-      ApiChecker.checkApi(response);
-    }
-    update();
-  }
-
-  Future<void> getAllStats() async {
-    _yearlyList = [];
-    _chartYearlyTotal = [];
-    Response response = await parser.getAllStats();
-    yearlyApiCalled = true;
-    debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      body.forEach((element) {
-        YearlyAnalyticsModel data = YearlyAnalyticsModel.fromJson(element);
-        _yearlyList.add(data);
-      });
-      debugPrint('months data');
-      debugPrint(yearlyList.length.toString());
-      if (myMap['success'] == true) {
-        debugPrint('ok');
-        myMap['chart']['total'].forEach((element) {
-          _chartYearlyTotal.add(double.parse(element.toString()));
-        });
-
-        List<double> countTotal = <double>[];
-        myMap['chart']['data'].forEach((element) {
-          countTotal.add(double.parse(element.toString()));
-        });
-
-        double sum = _chartYearlyTotal.fold(0, (p, c) => p + c);
-        double average = sum / countTotal.fold(0, (p, c) => p + c);
-
-        totalPriceYearly = sum.toStringAsFixed(2).toString();
-        averagePriceYearly = average.toStringAsFixed(2).toString();
-
-        debugPrint(totalPriceYearly.toString());
-        debugPrint(averagePriceYearly.toString());
-      }
-    } else {
-      ApiChecker.checkApi(response);
-    }
-    update();
-  }
-
-  Future<void> getAllStatsProducts() async {
-    _yearlyListProducts = [];
-    _chartYearlyTotalProducts = [];
-    Response response = await parser.getAllStatsProducts();
-    yearlyApiCalledProducts = true;
-    debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      body.forEach((element) {
-        YearlyAnalyticsModel data = YearlyAnalyticsModel.fromJson(element);
-        _yearlyListProducts.add(data);
-      });
-      debugPrint('months data');
-      debugPrint(yearlyListProducts.length.toString());
-      if (myMap['success'] == true) {
-        debugPrint('ok');
-        myMap['chart']['total'].forEach((element) {
-          _chartYearlyTotalProducts.add(double.parse(element.toString()));
-        });
-
-        List<double> countTotal = <double>[];
-        myMap['chart']['data'].forEach((element) {
-          countTotal.add(double.parse(element.toString()));
-        });
-
-        double sum = _chartYearlyTotalProducts.fold(0, (p, c) => p + c);
-        double average = sum / countTotal.fold(0, (p, c) => p + c);
-
-        totalPriceYearlyProducts = sum.toStringAsFixed(2).toString();
-        averagePriceYearlyProducts = average.toStringAsFixed(2).toString();
-
-        debugPrint(totalPriceYearlyProducts.toString());
-        debugPrint(averagePriceYearlyProducts.toString());
-      }
-    } else {
-      ApiChecker.checkApi(response);
-    }
-    update();
-  }
+  Future<void> getAllStatsProducts() => _loadStats<YearlyAnalyticsModel>(
+        key: 'getAllStatsProducts',
+        request: () => parser.getAllStatsProducts(),
+        fromJson: YearlyAnalyticsModel.fromJson,
+        onLoaded: (rows, chart, total, average) {
+          _yearlyListProducts = rows;
+          _chartYearlyTotalProducts = chart;
+          totalPriceYearlyProducts = total;
+          averagePriceYearlyProducts = average;
+        },
+        onDone: () => yearlyApiCalledProducts = true,
+      );
 
   void updateSegments(int id) {
     segmentedControlGroupValue = id;
@@ -451,7 +334,7 @@ class AnalyticsController extends GetxController implements GetxService {
 
   void backMonthProducts() {
     debugPrint(monthNameProducts.toString());
-    if (monthName > 1) {
+    if (monthNameProducts > 1) {
       monthNameProducts = monthNameProducts - 1;
     } else {
       debugPrint('prev month');
