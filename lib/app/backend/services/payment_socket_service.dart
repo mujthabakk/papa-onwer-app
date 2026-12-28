@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:pusher_channels_flutter/pusher_channels_flutter.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/payment_options_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/parse/payment_parse.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/services/pusher_manager.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 
 typedef PaymentCompletedCallback = void Function(PaymentOptionsModel payment);
@@ -15,14 +17,13 @@ class PaymentSocketService extends GetxService {
 
   PaymentSocketService({required this.parser, required this.prefs});
 
-  PusherChannelsFlutter? _pusher;
+  static const _owner = 'payments';
   bool _connecting = false;
-  bool _connected = false;
-  String _channel = 'payment-status';
+  String _attachedUid = '';
   String _event = 'payment-completed';
   final List<PaymentCompletedCallback> _listeners = [];
 
-  bool get isConnected => _connected;
+  bool get isConnected => PusherManager.instance.isLive(_owner);
 
   void addListener(PaymentCompletedCallback listener) {
     if (!_listeners.contains(listener)) {
@@ -36,64 +37,61 @@ class PaymentSocketService extends GetxService {
 
   Future<void> ensureConnected() async {
     if (!prefs.hasOwnerSession()) return;
-    if (_connected || _connecting) return;
+    final uid = prefs.getString('uid') ?? '';
+    // Once attached, the manager keeps the connection up by itself.
+    if (_connecting || _attachedUid == uid) return;
     _connecting = true;
     try {
       String apiKey = 'papabear_pay_key';
       String cluster = 'mt1';
       bool forceTls = true;
+      String channel = '';
 
       final response = await parser.getSocketConfig();
-      if (response.statusCode == 200 && response.body is Map) {
-        final body = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess && response.body is Map) {
+        final body = response.jsonMap;
         final data = body['data'];
         if (data is Map) {
           final cfg = Map<String, dynamic>.from(data);
           apiKey = cfg['key']?.toString() ?? apiKey;
           cluster = cfg['cluster']?.toString() ?? cluster;
           forceTls = cfg['force_tls'] != false;
-          _channel = cfg['channel']?.toString() ?? _channel;
+          channel = cfg['channel']?.toString() ?? '';
           _event = cfg['event']?.toString() ?? _event;
           debugPrint(
-              '💳 Socket config host=${cfg['ws_host']} channel=$_channel');
+              '💳 Socket config host=${cfg['ws_host']} channel=$channel');
         }
       }
 
-      final uid = prefs.getString('uid') ?? '';
-      if (uid.isNotEmpty &&
-          (_channel == 'payment-status' || _channel == 'payment-status-')) {
-        _channel = 'payment-status-$uid';
+      if (channel.isEmpty ||
+          channel == 'payment-status' ||
+          channel == 'payment-status-') {
+        channel = 'payment-status-$uid';
       }
+      // Logged out, or another account, while the config was loading.
+      if (prefs.getString('uid') != uid) return;
 
-      _pusher = PusherChannelsFlutter.getInstance();
-      await _pusher!.init(
-        apiKey: apiKey,
-        cluster: cluster,
-        useTLS: forceTls,
-        onEvent: _onEvent,
-        onConnectionStateChange: (current, previous) {
-          debugPrint('💳 Payment socket: $previous -> $current');
-          _connected = current.toUpperCase().contains('CONNECTED');
-        },
-        onError: (message, code, exception) {
-          debugPrint('💳 Payment socket error: $message ($code) $exception');
-        },
+      _attachedUid = uid;
+      await PusherManager.instance.attach(
+        _owner,
+        PusherSubscription(
+          apiKey: apiKey,
+          cluster: cluster,
+          useTls: forceTls,
+          channel: channel,
+          onEvent: _onEvent,
+        ),
       );
-
-      await _pusher!.subscribe(channelName: _channel);
-      await _pusher!.connect();
-      _connected = true;
-      debugPrint('💳 Payment socket subscribed to $_channel / $_event');
     } catch (e) {
       debugPrint('💳 Payment socket connect failed: $e');
-      _connected = false;
+      _attachedUid = '';
     } finally {
       _connecting = false;
     }
   }
 
   void _onEvent(PusherEvent event) {
-    debugPrint('💳 Socket event: ${event.eventName} => ${event.data}');
+    debugPrint('💳 Socket event: ${event.eventName}');
     final name = event.eventName;
     if (name != _event &&
         name != 'payment-completed' &&
@@ -131,11 +129,8 @@ class PaymentSocketService extends GetxService {
   }
 
   Future<void> disconnect() async {
-    try {
-      await _pusher?.unsubscribe(channelName: _channel);
-      await _pusher?.disconnect();
-    } catch (_) {}
-    _connected = false;
+    _attachedUid = '';
+    await PusherManager.instance.release(_owner);
   }
 
   @override
