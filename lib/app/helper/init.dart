@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/services/push_notification_service.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
@@ -83,6 +84,14 @@ class MainBinding extends Bindings {
           appBaseUrl: Environments.apiBaseURL,
           sharedPreferencesManager: Get.find<SharedPreferencesManager>(),
         ));
+
+    Get.put(
+      PushNotificationService(
+        prefs: Get.find<SharedPreferencesManager>(),
+        apiService: Get.find<ApiService>(),
+      ),
+      permanent: true,
+    );
 
     Get.put(
       LocaleController(

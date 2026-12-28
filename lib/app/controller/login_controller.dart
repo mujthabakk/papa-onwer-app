@@ -145,9 +145,11 @@ class LoginController extends GetxController implements GetxService {
           user['city_id']);
     }
 
+    final fcmToken = parser.getFcmToken();
     await parser.updateProfile({
       'id': user['id'].toString(),
-      'fcm_token': parser.getFcmToken(),
+      // Never send a placeholder token to the server.
+      if (fcmToken.isNotEmpty && fcmToken != 'NA') 'fcm_token': fcmToken,
     }, myMap['token'].toString());
 
     // Use server preferred_country + currencyCode after login (no local country pick).

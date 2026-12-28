@@ -15,7 +15,18 @@ import 'package:ultimate_salon_owner_flutter/app/util/app_translations.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/locale_helper.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/locale_controller.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'firebase_options.dart';
+
+/// Runs in its own isolate when a push arrives while the app is in the
+/// background or closed. The system shows notification pushes by itself.
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform);
+  }
+}
 
 bool _isAdaptyActivated = false;
 final adapty = Adapty();
@@ -45,12 +56,21 @@ Future<void> initializeAdapty() async {
   }
 }
 
-void main() {
+Future<void> main() async {
   if (kReleaseMode) {
     // Requests and answers hold personal data. Keep them out of device logs.
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform);
+    }
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  } catch (e) {
+    debugPrint('Firebase init failed: $e');
+  }
   runApp(const AppStarter());
 }
 
@@ -88,16 +108,6 @@ class _AppStarterState extends State<AppStarter> {
   }
 
   Future<void> _initBackground() async {
-    try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-          name: 'papabear-partner-app',
-        );
-      }
-    } catch (e) {
-      debugPrint('Firebase init failed: $e');
-    }
     if (!kIsWeb) {
       unawaited(initializeAdapty());
       unawaited(requestTrackingPermission());

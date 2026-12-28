@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
@@ -80,22 +79,6 @@ class SplashParser {
     sharedPreferencesManager.putDouble('allowDistance', allowDistance);
   }
 
-  /// Keeps the push token on the phone and, when someone is logged in,
-  /// sends it to the server together with the id of this install.
-  Future<void> saveDeviceToken(String token) async {
-    sharedPreferencesManager.putString('fcm_token', token);
-    final uid = sharedPreferencesManager.getString('uid') ?? '';
-    final login = sharedPreferencesManager.getString('token') ?? '';
-    if (uid.isEmpty || login.isEmpty) return;
-    await apiService.postPrivate(
-        AppConstants.registerDevice,
-        {
-          'fcm_token': token,
-          'device_id': sharedPreferencesManager.deviceId(),
-          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase()
-        },
-        login);
-  }
 
   bool haveLoggedIn() {
     final token = sharedPreferencesManager.getString('token') ?? '';

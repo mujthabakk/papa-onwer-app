@@ -1,6 +1,6 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/services/push_notification_service.dart';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
@@ -90,17 +90,12 @@ class LoginParser {
   }
 
   /// Tells the server which phone this account is on now.
+  /// Skipped until Firebase has given a token; the push service registers
+  /// the phone as soon as one arrives.
   Future<void> _registerDevice(String login) async {
-    final token = getFcmToken();
-    if (token.isEmpty || token == 'NA') return;
-    await apiService.postPrivate(
-        AppConstants.registerDevice,
-        {
-          'fcm_token': token,
-          'device_id': sharedPreferencesManager.deviceId(),
-          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase()
-        },
-        login);
+    if (Get.isRegistered<PushNotificationService>()) {
+      await Get.find<PushNotificationService>().registerDevice();
+    }
   }
 
   String getFcmToken() {
