@@ -32,7 +32,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
 
     signingConfigs {
         create("release") {
-            storeFile = file("papabear.keystore")
+            storeFile = rootProject.file("papabear.keystore")
             storePassword = "papabear"
             keyAlias = "1"
             keyPassword = "papabear"
@@ -55,7 +55,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
             isShrinkResources = false
             // Use the real release key when present; otherwise fall back to the
             // debug key so a (non-Play-Store) release APK can still be built.
-            signingConfig = if (file("papabear.keystore").exists())
+            signingConfig = if (rootProject.file("papabear.keystore").exists())
                 signingConfigs.getByName("release")
             else
                 signingConfigs.getByName("debug")
