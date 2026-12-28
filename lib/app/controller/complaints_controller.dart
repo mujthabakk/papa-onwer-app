@@ -1,4 +1,5 @@
 // complaints_controller.dart
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -47,10 +48,10 @@ class ComplaintsController extends GetxController implements GetxService {
 
       apiCalled = true;
 
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         debugPrint('Complaints Response: ${response.bodyString}');
 
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+        Map<String, dynamic> myMap = response.jsonMap;
 
         if (myMap['success'] == true && myMap['data'] != null) {
           _complaints = [];
@@ -84,10 +85,10 @@ class ComplaintsController extends GetxController implements GetxService {
 
       updateApiCalled = false;
 
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         debugPrint('Update Response: ${response.bodyString}');
 
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+        Map<String, dynamic> myMap = response.jsonMap;
 
         if (myMap['success'] == true) {
           // Update local complaint status

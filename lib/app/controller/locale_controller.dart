@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
@@ -271,8 +272,8 @@ class LocaleController extends GetxController implements GetxService {
       lang: languageCode,
       country: country ?? countryCode,
     );
-    if (response.statusCode == 200) {
-      final body = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      final body = response.jsonMap;
       _applyResponseMeta(body);
       _parseCountries(body);
       _parseLanguages(body);
@@ -345,8 +346,8 @@ class LocaleController extends GetxController implements GetxService {
 
   Future<void> fetchLanguages({bool notify = true}) async {
     final response = await parser.getLanguages();
-    if (response.statusCode == 200) {
-      final body = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      final body = response.jsonMap;
       _applyResponseMeta(body);
       languages = [];
       if (body['data'] is List) {
@@ -370,8 +371,8 @@ class LocaleController extends GetxController implements GetxService {
       lang: lang ?? languageCode,
       country: country ?? countryCode,
     );
-    if (response.statusCode == 200) {
-      final body = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      final body = response.jsonMap;
       _applyResponseMeta(body);
       _saveCurrencyFromResponse(body);
       if (body['data'] is Map) {
@@ -393,8 +394,8 @@ class LocaleController extends GetxController implements GetxService {
 
   Future<void> fetchUiStrings({String? lang, bool notify = true}) async {
     final response = await parser.getUiStrings(lang: lang ?? languageCode);
-    if (response.statusCode == 200) {
-      final body = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      final body = response.jsonMap;
       _applyResponseMeta(body);
       uiStrings = {};
       final data = body['data'];
@@ -544,18 +545,18 @@ class LocaleController extends GetxController implements GetxService {
       language: languageCode,
       country: countryName,
     );
-    if (response.statusCode != 200) {
+    if (!response.isSuccess) {
       ApiChecker.checkApi(response);
     } else if (response.body is Map) {
-      _saveCurrencyFromResponse(Map<String, dynamic>.from(response.body));
+      _saveCurrencyFromResponse(response.jsonMap);
     }
     final profileRes = await parser.saveProfilePreference(
       userId: uid,
       language: languageCode,
       country: countryName,
     );
-    if (profileRes.statusCode == 200 && profileRes.body is Map) {
-      _saveCurrencyFromResponse(Map<String, dynamic>.from(profileRes.body));
+    if (profileRes.isSuccess && profileRes.body is Map) {
+      _saveCurrencyFromResponse(profileRes.jsonMap);
     }
     _refreshMoneyControllers();
   }

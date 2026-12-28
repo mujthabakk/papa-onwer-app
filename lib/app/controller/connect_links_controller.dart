@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -48,22 +49,29 @@ class ConnectLinksController extends GetxController implements GetxService {
   }
 
   Future<void> loadProfile() async {
-    isLoading = true;
-    update();
-    final response = await parser.getProfile();
-    if (response.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(response.body);
-      final data = myMap['data'];
-      if (data is Map) {
-        _profile = ConnectLinksModel.fromJson(
-            Map<String, dynamic>.from(data as Map));
-        _fillControllers();
+    try {
+      isLoading = true;
+      update();
+      final response = await parser.getProfile();
+      if (response.isSuccess) {
+        final myMap = response.jsonMap;
+        final data = myMap['data'];
+        if (data is Map) {
+          _profile = ConnectLinksModel.fromJson(
+              Map<String, dynamic>.from(data as Map));
+          _fillControllers();
+        }
+      } else {
+        ApiChecker.checkApi(response);
       }
-    } else {
-      ApiChecker.checkApi(response);
+      isLoading = false;
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isLoading = false;
+      update();
     }
-    isLoading = false;
-    update();
   }
 
   void _fillControllers() {
@@ -94,51 +102,58 @@ class ConnectLinksController extends GetxController implements GetxService {
   }
 
   Future<void> saveLinks() async {
-    if (_profile.id == null) {
-      showToast('Profile not loaded. Please try again.'.tr);
-      return;
-    }
+    try {
+      if (_profile.id == null) {
+        showToast('Profile not loaded. Please try again.'.tr);
+        return;
+      }
 
-    isSaving = true;
-    update();
+      isSaving = true;
+      update();
 
-    Get.dialog(
-      const SimpleDialog(
-        children: [
-          Row(
-            children: [
-              SizedBox(width: 30),
-              CircularProgressIndicator(color: ThemeProvider.appColor),
-              SizedBox(width: 30),
-              Text('Please wait', style: TextStyle(fontFamily: 'bold')),
-            ],
-          )
-        ],
-      ),
-      barrierDismissible: false,
-    );
+      Get.dialog(
+        const SimpleDialog(
+          children: [
+            Row(
+              children: [
+                SizedBox(width: 30),
+                CircularProgressIndicator(color: ThemeProvider.appColor),
+                SizedBox(width: 30),
+                Text('Please wait', style: TextStyle(fontFamily: 'bold')),
+              ],
+            )
+          ],
+        ),
+        barrierDismissible: false,
+      );
 
-    _profile
-      ..website = websiteController.text.trim()
-      ..instagram = instagramController.text.trim()
-      ..youtube = youtubeController.text.trim()
-      ..facebook = facebookController.text.trim()
-      ..whatsapp = whatsappController.text.trim()
-      ..twitter = twitterController.text.trim()
-      ..linkedin = linkedinController.text.trim()
-      ..callEnabled = callEnabled
-      ..chatEnabled = chatEnabled;
+      _profile
+        ..website = websiteController.text.trim()
+        ..instagram = instagramController.text.trim()
+        ..youtube = youtubeController.text.trim()
+        ..facebook = facebookController.text.trim()
+        ..whatsapp = whatsappController.text.trim()
+        ..twitter = twitterController.text.trim()
+        ..linkedin = linkedinController.text.trim()
+        ..callEnabled = callEnabled
+        ..chatEnabled = chatEnabled;
 
-    final body = _profile.toUpdateBody();
-    final response = await parser.updateLinks(body);
-    Get.back();
+      final body = _profile.toUpdateBody();
+      final response = await parser.updateLinks(body);
+      Get.back();
 
-    isSaving = false;
-    if (response.statusCode == 200) {
-      successToast('Connect links updated successfully'.tr);
-      await loadProfile();
-    } else {
-      ApiChecker.checkApi(response);
+      isSaving = false;
+      if (response.isSuccess) {
+        successToast('Connect links updated successfully'.tr);
+        await loadProfile();
+      } else {
+        ApiChecker.checkApi(response);
+        update();
+      }
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isSaving = false;
       update();
     }
   }

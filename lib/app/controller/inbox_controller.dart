@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -25,29 +26,36 @@ class InboxController extends GetxController implements GetxService {
   }
 
   Future<void> getChatConversion() async {
-    Response response = await parser.getChatConversion(uid);
-    debugPrint(uid + " uid");
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      _chatList = [];
-      body.forEach((data) {
-        ChatConversionModel datas = ChatConversionModel.fromJson(data);
-        _chatList.add(datas);
-      });
-      debugPrint(chatList.length.toString());
+    try {
+      Response response = await parser.getChatConversion(uid);
+      debugPrint(uid + " uid");
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        dynamic body = myMap["data"];
+        _chatList = [];
+        ApiService.asMapList(body).forEach((data) {
+          ChatConversionModel datas = ChatConversionModel.fromJson(data);
+          _chatList.add(datas);
+        });
+        debugPrint(chatList.length.toString());
 
-      // Sort and pin PapaBear Admin to top
-      _sortChatList();
+        // Sort and pin PapaBear Admin to top
+        _sortChatList();
 
-      // Check if there's any chat with admin (ID 1)
-      showAdminChatFAB = !_chatList
-          .any((chat) => (chat.senderId == 1 || chat.receiverId == 1));
-    } else {
-      ApiChecker.checkApi(response);
+        // Check if there's any chat with admin (ID 1)
+        showAdminChatFAB = !_chatList
+            .any((chat) => (chat.senderId == 1 || chat.receiverId == 1));
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void _sortChatList() {
@@ -100,7 +108,7 @@ class InboxController extends GetxController implements GetxService {
 
   Future<void> createAdminChatRoom() async {
     Response response = await parser.createChatRoom('1', uid);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       // Get.snackbar(
       //   'Success',
       //   'Admin chatroom created successfully',

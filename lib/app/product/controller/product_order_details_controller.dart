@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -9,8 +10,9 @@ import 'package:ultimate_salon_owner_flutter/app/controller/complaints_controlle
 import 'package:ultimate_salon_owner_flutter/app/product/controller/product_history_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/order_details_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/router.dart';
-import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/invoice_link.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -60,8 +62,6 @@ class ProductOrderDetailsController extends GetxController
   ];
   String orderStatus = '';
   String savedStatus = 'Ongoing'.tr;
-  String invoiceURL = '';
-  String invoiceURLCommission = '';
   ProductOrderDetailsController({required this.parser});
 
   @override
@@ -70,10 +70,6 @@ class ProductOrderDetailsController extends GetxController
     id = Get.arguments[0];
     currencySide = parser.getCurrencySide();
     currencySymbol = parser.getCurrencySymbol();
-    invoiceURL =
-        '${parser.apiService.appBaseUrl}${AppConstants.getProductOrderInvoice}$id&token=${parser.getToken()}';
-    invoiceURLCommission =
-        '${parser.apiService.appBaseUrl}${AppConstants.getProductInvoiceCommision}$id&token=${parser.getToken()}';
     getAppointmentDetails();
   }
 
@@ -105,8 +101,8 @@ class ProductOrderDetailsController extends GetxController
     try {
       final response =
           await parser.getOrderDetails({"id": id, "order_id": id});
-      if (response.statusCode == 200 && response.body is Map) {
-        final myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess && response.body is Map) {
+        final myMap = response.jsonMap;
         dynamic body = myMap['data'] ?? myMap;
         // Some PDF responses nest the order under data.order / data.info.
         if (body is Map &&
@@ -142,8 +138,8 @@ class ProductOrderDetailsController extends GetxController
     try {
       final response =
           await parser.getTracking({"id": id, "order_id": id});
-      if (response.statusCode == 200 && response.body is Map) {
-        final body = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess && response.body is Map) {
+        final body = response.jsonMap;
         final data = body['data'];
         if (data is Map) {
           _productOrderDetails
@@ -184,13 +180,9 @@ class ProductOrderDetailsController extends GetxController
       "status": status,
       if (note != null && note.trim().isNotEmpty) "note": note.trim(),
     };
-    Response response = await parser.updateStatus(body);
-    if (response.statusCode != 200) {
-      // Fallback for older backends.
-      response = await parser.updateProductOrder(body);
-    }
+    final response = await parser.updateStatus(body);
     Get.back();
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       successToast('Status Updated'.tr);
       if (Get.isRegistered<HistoryController>()) {
         Get.find<HistoryController>().getList();
@@ -427,7 +419,7 @@ class ProductOrderDetailsController extends GetxController
     };
     final response = await parser.updateTracking(body);
     Get.back();
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       successToast('Tracking Updated'.tr);
       if (Get.isRegistered<HistoryController>()) {
         Get.find<HistoryController>().getList();
@@ -454,8 +446,9 @@ class ProductOrderDetailsController extends GetxController
       barrierDismissible: true,
       builder: (BuildContext context) {
         return PremiumBillSelectionDialog(
-          customerBillUrl: invoiceURL,
-          commissionBillUrl: invoiceURLCommission,
+          orderId: id,
+          customerBill: InvoiceType.productOrder,
+          commissionBill: InvoiceType.productOrderCommission,
         );
       },
     );

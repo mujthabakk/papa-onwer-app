@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -30,61 +31,50 @@ class VerifyController extends GetxController implements GetxService {
   }
 
   Future<void> sendMail() async {
-    if (emailReset.text == '') {
-      showToast('All Fields Are Required'.tr);
-      return;
-    }
-    if (!GetUtils.isEmail(emailReset.text)) {
-      showToast('Email is not valid'.tr);
-      return;
-    }
-    isLogin.value = !isLogin.value;
-    update();
-    var param = {'email': emailReset.text};
-    Response response = await parser.resetWithOTPMail(param);
-    debugPrint(response.bodyString.toString());
-    if (response.statusCode == 200) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      final otpId = int.tryParse(myMap['otp_id']?.toString() ?? '');
-      if ((myMap['data'] != '' && myMap['data'] == true) || otpId != null) {
-        smsId = otpId ?? smsId;
-        FocusManager.instance.primaryFocus?.unfocus();
-        onEmailModal();
-      } else {
-        if (myMap['data'] != '' &&
-            myMap['data'] == false &&
-            myMap['status'] == 500) {
-          showToast(myMap['message'.tr]);
+    try {
+      if (emailReset.text == '') {
+        showToast('All Fields Are Required'.tr);
+        return;
+      }
+      if (!GetUtils.isEmail(emailReset.text)) {
+        showToast('Email is not valid'.tr);
+        return;
+      }
+      isLogin.value = true;
+      update();
+      var param = {'email': emailReset.text};
+      Response response = await parser.resetWithOTPMail(param);
+      debugPrint(response.bodyString.toString());
+      if (response.isSuccess) {
+        isLogin.value = false;
+        Map<String, dynamic> myMap = response.jsonMap;
+        final otpId = int.tryParse(myMap['otp_id']?.toString() ?? '');
+        if ((myMap['data'] != '' && myMap['data'] == true) || otpId != null) {
+          smsId = otpId ?? smsId;
+          FocusManager.instance.primaryFocus?.unfocus();
+          onEmailModal();
         } else {
-          showToast('Something went wrong while signup'.tr);
+          if (myMap['data'] != '' &&
+              myMap['data'] == false &&
+              myMap['status'] == 500) {
+            showToast(ApiService.errorMessage(response));
+          } else {
+            showToast('Something went wrong while signup'.tr);
+          }
         }
-      }
-      update();
-    } else if (response.statusCode == 401) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['error'] != '') {
-        showToast(myMap['error'.tr]);
+        update();
       } else {
-        showToast('Something went wrong'.tr);
+        isLogin.value = false;
+        ApiChecker.checkApi(response);
+        update();
       }
       update();
-    } else if (response.statusCode == 500) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['error'] != '') {
-        showToast(myMap['error'.tr]);
-      } else {
-        showToast('Something went wrong'.tr);
-      }
-      update();
-    } else {
-      isLogin.value = !isLogin.value;
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isLogin.value = false;
       update();
     }
-    update();
   }
 
   void openOTPModal(context, String text) {
@@ -187,52 +177,40 @@ class VerifyController extends GetxController implements GetxService {
   }
 
   Future<void> onOtpSubmit(context) async {
-    isLogin.value = !isLogin.value;
-    update();
-    var param = {
-      'id': smsId,
-      'otp': otpCode,
-      'email': emailReset.text,
-    };
-    Response response = await parser.verifyOTP(param);
-    debugPrint(response.bodyString.toString());
-    if (response.statusCode == 200) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      final temp = myMap['temp']?.toString() ?? myMap['token']?.toString() ?? '';
-      if ((myMap['data'] != '' && myMap['success'] == true) ||
-          (temp.isNotEmpty && temp != 'true')) {
-        Navigator.of(context).pop(true);
-        if (temp.isNotEmpty && temp != 'true') tempToken = temp;
-        debugPrint(tempToken);
-        divNumber = 2;
-        debugPrint(divNumber.toString());
+    try {
+      isLogin.value = true;
+      update();
+      var param = {
+        'id': smsId,
+        'otp': otpCode,
+        'email': emailReset.text,
+      };
+      Response response = await parser.verifyOTP(param);
+      debugPrint(response.bodyString.toString());
+      if (response.isSuccess) {
+        isLogin.value = false;
+        Map<String, dynamic> myMap = response.jsonMap;
+        final temp = myMap['temp']?.toString() ?? myMap['token']?.toString() ?? '';
+        if ((myMap['data'] != '' && myMap['success'] == true) ||
+            (temp.isNotEmpty && temp != 'true')) {
+          Navigator.of(context).pop(true);
+          if (temp.isNotEmpty && temp != 'true') tempToken = temp;
+          divNumber = 2;
+          debugPrint(divNumber.toString());
+          update();
+        } else {
+          showToast('Something went wrong while signup'.tr);
+        }
         update();
       } else {
-        showToast('Something went wrong while signup'.tr);
+        isLogin.value = false;
+        ApiChecker.checkApi(response);
+        update();
       }
-      update();
-    } else if (response.statusCode == 401) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['error'] != '') {
-        showToast(myMap['error']);
-      } else {
-        showToast('Something went wrong'.tr);
-      }
-      update();
-    } else if (response.statusCode == 500) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['error'] != '') {
-        showToast(myMap['error']);
-      } else {
-        showToast('Something went wrong'.tr);
-      }
-      update();
-    } else {
-      isLogin.value = !isLogin.value;
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isLogin.value = false;
       update();
     }
   }
@@ -243,66 +221,55 @@ class VerifyController extends GetxController implements GetxService {
   }
 
   Future<void> updatePassword() async {
-    if (passwordReset.text == '' || confirmPasswordReset.text == '') {
-      showToast('All Fields Are Required'.tr);
-      return;
-    }
+    try {
+      if (passwordReset.text == '' || confirmPasswordReset.text == '') {
+        showToast('All Fields Are Required'.tr);
+        return;
+      }
 
-    if (passwordReset.text != confirmPasswordReset.text) {
-      showToast('Password mismatch'.tr);
-      return;
-    }
+      if (passwordReset.text != confirmPasswordReset.text) {
+        showToast('Password mismatch'.tr);
+        return;
+      }
 
-    isLogin.value = !isLogin.value;
-    update();
-    var param = {
-      'id': smsId,
-      'email': emailReset.text,
-      'password': passwordReset.text
-    };
-    Response response = await parser.updatePassword(param, tempToken);
-    debugPrint(response.bodyString.toString());
-    if (response.statusCode == 200) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if ((myMap['data'] != '' && myMap['data'] == true) ||
-          myMap['success'] == true ||
-          myMap['status'] == 200) {
-        successToast('Password Updated'.tr);
-        onBack();
-      } else {
-        if (myMap['data'] != '' &&
-            myMap['data'] == false &&
-            myMap['status'] == 500) {
-          showToast(myMap['message'.tr]);
+      isLogin.value = true;
+      update();
+      var param = {
+        'id': smsId,
+        'email': emailReset.text,
+        'password': passwordReset.text
+      };
+      Response response = await parser.updatePassword(param, tempToken);
+      debugPrint(response.bodyString.toString());
+      if (response.isSuccess) {
+        isLogin.value = false;
+        Map<String, dynamic> myMap = response.jsonMap;
+        if ((myMap['data'] != '' && myMap['data'] == true) ||
+            myMap['success'] == true ||
+            myMap['status'] == 200) {
+          successToast('Password Updated'.tr);
+          onBack();
         } else {
-          showToast('Something went wrong while signup'.tr);
+          if (myMap['data'] != '' &&
+              myMap['data'] == false &&
+              myMap['status'] == 500) {
+            showToast(ApiService.errorMessage(response));
+          } else {
+            showToast('Something went wrong while signup'.tr);
+          }
         }
-      }
-      update();
-    } else if (response.statusCode == 401) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['error'] != '') {
-        showToast(myMap['error'.tr]);
+        update();
       } else {
-        showToast('Something went wrong'.tr);
+        isLogin.value = false;
+        ApiChecker.checkApi(response);
+        update();
       }
       update();
-    } else if (response.statusCode == 500) {
-      isLogin.value = !isLogin.value;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['error'] != '') {
-        showToast(myMap['error'.tr]);
-      } else {
-        showToast('Something went wrong'.tr);
-      }
-      update();
-    } else {
-      isLogin.value = !isLogin.value;
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isLogin.value = false;
       update();
     }
-    update();
   }
 }

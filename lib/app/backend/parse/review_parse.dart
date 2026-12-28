@@ -11,8 +11,10 @@ class ReviewParser {
       {required this.sharedPreferencesManager, required this.apiService});
 
   Future<Response> getMyReviews() async {
-    var response = await apiService.postPublic(AppConstants.getMyReviews,
-        {"id": sharedPreferencesManager.getString('uid')});
+    var response = await apiService.postPrivate(
+        AppConstants.getMyReviews,
+        {"id": sharedPreferencesManager.getString('uid')},
+        sharedPreferencesManager.getString('token') ?? '');
     return response;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 /*Papabear*/
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
@@ -39,7 +40,7 @@ class AppointmentParser {
   }
 
   Future<Response> postSalonUpgrade(String premium) async {
-    print('salon id -${sharedPreferencesManager.getString('uid')}');
+    debugPrint('salon id -${sharedPreferencesManager.getString('uid')}');
 
     var response = await apiService.postPrivate(
         AppConstants.upgradeSalon,
@@ -112,20 +113,9 @@ class AppointmentParser {
   }
 
   Future<Response> getBannerData() async {
-    final body = locationBody();
-    var response = await apiService.postPrivate(
+    return apiService.postPrivate(
       AppConstants.partnerGetHomeAds,
-      body,
-      token,
-    );
-    if (response.statusCode == 200) return response;
-    response = await apiService.getPrivate(
-      '${AppConstants.partnerGetHomeAds}?uid=${getUID()}',
-      token,
-    );
-    if (response.statusCode == 200) return response;
-    return apiService.getPrivate(
-      '${AppConstants.partnerAdsGetHome}?uid=${getUID()}',
+      locationBody(),
       token,
     );
   }

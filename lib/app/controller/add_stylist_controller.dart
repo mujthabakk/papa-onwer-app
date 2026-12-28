@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -175,7 +176,7 @@ class AddStylistController extends GetxController implements GetxService {
     Get.back();
     debugPrint(response.bodyString);
 
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       Get.dialog(
         AlertDialog(
           shape: RoundedRectangleBorder(
@@ -235,30 +236,37 @@ class AddStylistController extends GetxController implements GetxService {
   }
 
   Future<void> getById() async {
-    var response = await parser.getByID({"id": salonId});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      _stylistInfo = StylistModel();
-      var body = myMap['data'];
-      StylistModel info = StylistModel.fromJson(body);
-      _stylistInfo = info;
-      selectedCategories = _stylistInfo.cateId as String;
-      //selectedServices = stylistInfo.service_id as String;
-      cover = stylistInfo.cover as String;
-      firstNameTextEditor.text = _stylistInfo.firstName.toString();
-      lastNameTextEditor.text = _stylistInfo.lastName.toString();
-      for (var element in _stylistInfo.webCatesData!) {
-        savedCategories.add(element.name.toString());
-      }
-      for (var element in _stylistInfo.webCatesData!) {
-        savedServices.add(element.name.toString());
+    try {
+      var response = await parser.getByID({"id": salonId});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        _stylistInfo = StylistModel();
+        var body = myMap['data'];
+        StylistModel info = StylistModel.fromJson(body);
+        _stylistInfo = info;
+        selectedCategories = _stylistInfo.cateId as String;
+        //selectedServices = stylistInfo.service_id as String;
+        cover = stylistInfo.cover as String;
+        firstNameTextEditor.text = _stylistInfo.firstName.toString();
+        lastNameTextEditor.text = _stylistInfo.lastName.toString();
+        for (var element in _stylistInfo.webCatesData!) {
+          savedCategories.add(element.name.toString());
+        }
+        for (var element in _stylistInfo.webCatesData!) {
+          savedServices.add(element.name.toString());
+        }
+        update();
+      } else {
+        ApiChecker.checkApi(response);
       }
       update();
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void selectFromGallery(String kind) async {
@@ -293,10 +301,10 @@ class AddStylistController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             cover = body['image_name'];
             debugPrint(cover);
@@ -346,7 +354,7 @@ class AddStylistController extends GetxController implements GetxService {
     };
     var response = await parser.onUpdateService(body);
     Get.back();
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint(response.bodyString);
       onBack();
       successToast('services update !');

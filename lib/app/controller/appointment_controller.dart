@@ -830,6 +830,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/appointment_model.dart';
@@ -1113,15 +1114,15 @@ class AppointmentController extends GetxController
       EasyLoading.show(
           status: 'Please wait...', maskType: EasyLoadingMaskType.clear);
       Response response = await parser.postSalonUpgrade(premium);
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         EasyLoading.dismiss();
         Map<String, dynamic> jsonMap = json.decode(response.bodyString!);
         SalonUpgradeResponse jsonresponse =
             SalonUpgradeResponse.fromJson(jsonMap);
         bool status = jsonresponse.status;
         message = jsonresponse.message;
-        print('Status: $status');
-        print('Message: $message');
+        debugPrint('Status: $status');
+        debugPrint('Message: $message');
         if (status) {
           showDialogScreen(
               Get.key.currentContext!,
@@ -1145,13 +1146,13 @@ class AppointmentController extends GetxController
             message,
             Icons.error,
             Colors.red);
-        print('Request failed with status: ${response.body}');
+        debugPrint('Request failed with status: ${response.body}');
       }
     } else {
       Response response = await parser.postIndividualUpgrade(premium);
       EasyLoading.show(
           status: 'Please wait...', maskType: EasyLoadingMaskType.clear);
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         EasyLoading.dismiss();
         Map<String, dynamic> jsonMap = json.decode(response.bodyString!);
         SalonUpgradeResponse jsonresponse =
@@ -1174,8 +1175,8 @@ class AppointmentController extends GetxController
               Icons.check_circle,
               Colors.red);
         }
-        print('Status: $status');
-        print('Message: $message');
+        debugPrint('Status: $status');
+        debugPrint('Message: $message');
       } else {
         EasyLoading.dismiss();
         showDialogScreen(
@@ -1184,7 +1185,7 @@ class AppointmentController extends GetxController
             message,
             Icons.check_circle,
             Colors.red);
-        print('Request failed with status: ${response.statusCode}');
+        debugPrint('Request failed with status: ${response.statusCode}');
       }
     }
     update();
@@ -1196,24 +1197,24 @@ class AppointmentController extends GetxController
       EasyLoading.show(
           status: 'Please wait...', maskType: EasyLoadingMaskType.clear);
       Response response = await parser.postSalonUpgrade(premium);
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         EasyLoading.dismiss();
         Map<String, dynamic> jsonMap = json.decode(response.bodyString!);
         SalonUpgradeResponse jsonresponse =
             SalonUpgradeResponse.fromJson(jsonMap);
         bool status = jsonresponse.status;
         message = jsonresponse.message;
-        print('Status: $status');
-        print('Message: $message');
+        debugPrint('Status: $status');
+        debugPrint('Message: $message');
       } else {
         EasyLoading.dismiss();
-        print('Request failed with status: ${response.statusCode}');
+        debugPrint('Request failed with status: ${response.statusCode}');
       }
     } else {
       Response response = await parser.postIndividualUpgrade(premium);
       EasyLoading.show(
           status: 'Please wait...', maskType: EasyLoadingMaskType.clear);
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         EasyLoading.dismiss();
         Map<String, dynamic> jsonMap = json.decode(response.bodyString!);
         SalonUpgradeResponse jsonresponse =
@@ -1223,11 +1224,11 @@ class AppointmentController extends GetxController
         message = jsonresponse.message;
         if (status) {
         } else {}
-        print('Status: $status');
-        print('Message: $message');
+        debugPrint('Status: $status');
+        debugPrint('Message: $message');
       } else {
         EasyLoading.dismiss();
-        print('Request failed with status: ${response.statusCode}');
+        debugPrint('Request failed with status: ${response.statusCode}');
       }
     }
     update();
@@ -1335,11 +1336,11 @@ class AppointmentController extends GetxController
     required Response response,
     required String ownRoute,
   }) async {
-    if (response.statusCode == 404 || response.body['success'] == false) {
+    if (response.statusCode == 404 || response.jsonMap['success'] == false) {
       showToast('Profile not found');
       return;
     }
-    if (response.statusCode != 200) {
+    if (!response.isSuccess) {
       showToast('Profile not found');
       return;
     }
@@ -1352,8 +1353,8 @@ class AppointmentController extends GetxController
   Future<void> getBannerData() async {
     Response response = await parser.getBannerData();
 
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
       _bannerList = [];
       _partnerAdList =
           _parseAdRows(myMap['partner_ads'] ?? myMap['data']);
@@ -1399,12 +1400,12 @@ class AppointmentController extends GetxController
   }
 
   void _applyAppointmentResponse(Response response, {required bool isSalon}) {
-    if (response.statusCode != 200) {
+    if (!response.isSuccess) {
       ApiChecker.checkApi(response);
       return;
     }
     final body = response.body is Map
-        ? Map<String, dynamic>.from(response.body)
+        ? response.jsonMap
         : <String, dynamic>{};
     final raw = body['data'] ?? body['appointments'];
     final list = raw is List

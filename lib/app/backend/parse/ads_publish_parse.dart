@@ -14,10 +14,8 @@ class AdsPublishParser {
   String get token => sharedPreferencesManager.getString('token') ?? '';
 
   Future<Response> onSubmit(dynamic body) async {
-    var response =
-        await apiService.postPrivate(AppConstants.createAds, body, token);
-    if (response.statusCode == 200) return response;
-    return apiService.postPrivate(AppConstants.partnerAdsCreate, body, token);
+    // One call only: partner-ads/create saves the same ad again.
+    return apiService.postPrivate(AppConstants.createAds, body, token);
   }
 
   /// position: 0 = Home page, 1 = Search page (same as the create body).
@@ -40,8 +38,9 @@ class AdsPublishParser {
         ? AppConstants.getSalonById
         : AppConstants.getIndividualById;
     final response = await apiService.postPrivate(endpoint, {'id': uid}, token);
-    if (response.statusCode != 200) return null;
-    final data = response.body['data'] ?? response.body['salon'] ?? response.body;
+    if (!response.isSuccess) return null;
+    final body = response.jsonMap;
+    final data = body['data'] ?? body['salon'] ?? body;
     if (data is! Map) return null;
     final raw = data['cid'] ?? data['city_id'];
     final parsed = int.tryParse('${raw ?? ''}');

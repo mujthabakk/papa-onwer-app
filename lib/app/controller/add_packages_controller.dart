@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -254,7 +255,7 @@ class AddPackagesController extends GetxController implements GetxService {
     Get.back();
     debugPrint(response.bodyString);
 
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       Get.dialog(
         AlertDialog(
           shape: RoundedRectangleBorder(
@@ -314,50 +315,57 @@ class AddPackagesController extends GetxController implements GetxService {
   }
 
   Future<void> getById() async {
-    var response = await parser.getByID({"id": salonId});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      _packagesInfo = PackagesModel();
-      var body = myMap['data'];
-      PackagesModel info = PackagesModel.fromJson(body);
-      _packagesInfo = info;
-      cover = _packagesInfo.cover.toString();
-      selectedServicesId = _packagesInfo.serviceId.toString();
-      selectedSpecialist = _packagesInfo.specialistIds.toString();
-      selectedType = _packagesInfo.gender!;
+    try {
+      var response = await parser.getByID({"id": salonId});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        _packagesInfo = PackagesModel();
+        var body = myMap['data'];
+        PackagesModel info = PackagesModel.fromJson(body);
+        _packagesInfo = info;
+        cover = _packagesInfo.cover.toString();
+        selectedServicesId = _packagesInfo.serviceId.toString();
+        selectedSpecialist = _packagesInfo.specialistIds.toString();
+        selectedType = _packagesInfo.gender!;
 
-      packagesNameTextEditor.text = _packagesInfo.name.toString();
-      priceTextEditor.text = _packagesInfo.price.toString();
-      sellPriceTextEditor.text = _packagesInfo.off.toString();
-      discountTextEditor.text = _packagesInfo.discount.toString();
-      durationTextEditor.text = _packagesInfo.duration.toString();
-      applyDurationFromApi(_packagesInfo.duration);
-      descriptionTextEditor.text = _packagesInfo.descriptions.toString();
+        packagesNameTextEditor.text = _packagesInfo.name.toString();
+        priceTextEditor.text = _packagesInfo.price.toString();
+        sellPriceTextEditor.text = _packagesInfo.off.toString();
+        discountTextEditor.text = _packagesInfo.discount.toString();
+        durationTextEditor.text = _packagesInfo.duration.toString();
+        applyDurationFromApi(_packagesInfo.duration);
+        descriptionTextEditor.text = _packagesInfo.descriptions.toString();
 
-      for (var element in _packagesInfo.services!) {
-        savedServices.add(element.name.toString());
-      }
-
-      if (_packagesInfo.specialist != null) {
-        for (var element in _packagesInfo.specialist!) {
-          savedSpecialist.add('${element.firstName} ${element.lastName}');
+        for (var element in _packagesInfo.services!) {
+          savedServices.add(element.name.toString());
         }
-      }
 
-      var images = jsonDecode(_packagesInfo.images.toString());
-      if (images.length > 0) {
-        int index = 0;
-        images.forEach((element) {
-          gallery[index] = element;
-          index++;
-        });
+        if (_packagesInfo.specialist != null) {
+          for (var element in _packagesInfo.specialist!) {
+            savedSpecialist.add('${element.firstName} ${element.lastName}');
+          }
+        }
+
+        var images = ApiService.asList(_packagesInfo.images.toString());
+        if (images.length > 0) {
+          int index = 0;
+          images.forEach((element) {
+            gallery[index] = element;
+            index++;
+          });
+        }
+        update();
+      } else {
+        ApiChecker.checkApi(response);
       }
       update();
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   Future<void> onUpdate() async {
@@ -428,7 +436,7 @@ class AddPackagesController extends GetxController implements GetxService {
     };
     var response = await parser.updatePackages(body);
     Get.back();
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint(response.bodyString);
       successToast('packages update !');
       Get.find<PackagesController>().getByPackagesId();
@@ -497,10 +505,10 @@ class AddPackagesController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             cover = body['image_name'];
             debugPrint(cover);
@@ -545,10 +553,10 @@ class AddPackagesController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             gallery[index] = body['image_name'];
             update();

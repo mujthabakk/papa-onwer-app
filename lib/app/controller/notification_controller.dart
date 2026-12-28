@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -223,39 +224,53 @@ class NotificationController extends GetxController implements GetxService {
   }
 
   Future<void> getAllNotifications(String uid) async {
-    uid = parser.getUID();
+    try {
+      uid = parser.getUID();
 
-    apiCalled = true;
-    update();
-    Response response = await parser.getAllNotification(uid);
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> jsonData = Map<String, dynamic>.from(response.body);
-      NotificationModel notificationResponse =
-          NotificationModel.fromJson(jsonData);
-      if (notificationResponse.success) {
-        _notificationList = notificationResponse.data.reversed
-            .toList(); // Directly assign the data list
-        debugPrint(notificationList.length.toString());
+      apiCalled = true;
+      update();
+      Response response = await parser.getAllNotification(uid);
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> jsonData = response.jsonMap;
+        NotificationModel notificationResponse =
+            NotificationModel.fromJson(jsonData);
+        if (notificationResponse.success) {
+          _notificationList = notificationResponse.data.reversed
+              .toList(); // Directly assign the data list
+          debugPrint(notificationList.length.toString());
+        }
+        apiCalled = false;
+      } else {
+        ApiChecker.checkApi(response);
+        apiCalled = false;
+
+        update();
       }
-      apiCalled = false;
-    } else {
-      ApiChecker.checkApi(response);
-      apiCalled = false;
-
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
       update();
     }
-    update();
   }
 
   Future<void> readNotifications(String id) async {
-    Response response = await parser.readNotification(id);
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      getAllNotifications(uid); // Refresh the list after marking as read
-    } else {
-      ApiChecker.checkApi(response);
+    try {
+      Response response = await parser.readNotification(id);
+      apiCalled = true;
+      if (response.isSuccess) {
+        getAllNotifications(uid); // Refresh the list after marking as read
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 }

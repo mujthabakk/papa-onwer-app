@@ -135,9 +135,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:pusher_channels_flutter/pusher_channels_flutter.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/chat_list_model.dart';
+import 'package:ultimate_salon_owner_flutter/app/backend/services/pusher_manager.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/parse/chat_parse.dart';
 
 class ChatController extends GetxController implements GetxService {
@@ -156,8 +159,6 @@ class ChatController extends GetxController implements GetxService {
   List<ChatListModel> _chatList = <ChatListModel>[];
   List<ChatListModel> get chatList => _chatList;
 
-  late PusherChannelsFlutter pusher;
-
   ChatController({required this.parser});
 
   @override
@@ -174,50 +175,28 @@ class ChatController extends GetxController implements GetxService {
   // Pusher initialization
   // -------------------------------
   Future<void> initPusher() async {
+    await PusherManager.instance.attach(
+      _pusherOwner,
+      PusherSubscription(
+        apiKey: "69a6a1c7ee697669f24c",
+        cluster: "ap2",
+        channel: "user-chat",
+        onEvent: _onPusherEvent,
+      ),
+    );
+  }
+
+  String get _pusherOwner => 'chat-$hashCode';
+
+  void _onPusherEvent(PusherEvent event) {
+    if (event.eventName != "user-chat" || event.data == null) return;
     try {
-      pusher = PusherChannelsFlutter.getInstance();
-
-      await pusher.init(
-        apiKey: "69a6a1c7ee697669f24c", // Replace with your key
-        cluster: "ap2", // Replace with your cluster
-        onEvent: (event) {
-          debugPrint("📩 Pusher Event: ${event.eventName} => ${event.data}");
-
-          // If a new message comes, reload chat list
-          if (event.eventName == "user-chat" && event.data != null) {
-            try {
-              // Parse JSON
-              final Map<String, dynamic> data =
-                  Map<String, dynamic>.from(jsonDecode(event.data!));
-
-              final String? receiverIdFromEvent =
-                  data["reciever_id"]?.toString();
-
-              debugPrint(
-                  "📩 Pusher Event: ${event.eventName} => receiver_id=$receiverIdFromEvent");
-
-              // ✅ Only refresh if this message is intended for me
-              if (receiverIdFromEvent == uid) {
-                debugPrint("✅ Message for me (uid=$uid). Reloading chat...");
-                getChatList();
-              } else {
-                debugPrint(
-                    "➡️ Ignored message for receiver_id=$receiverIdFromEvent");
-              }
-            } catch (e) {
-              debugPrint("❌ Error parsing Pusher event data: $e");
-            }
-          }
-        },
-      );
-
-      // Subscribe to the chat room channel
-      await pusher.subscribe(channelName: "user-chat");
-
-      await pusher.connect();
-      debugPrint("✅ Pusher connected to chat-$roomId");
+      final raw = event.data;
+      final data = ApiService.parseMap(raw is String ? jsonDecode(raw) : raw);
+      // Only refresh if this message is intended for me.
+      if (data["reciever_id"]?.toString() == uid) getChatList();
     } catch (e) {
-      debugPrint("❌ Pusher init error: $e");
+      debugPrint("Error parsing Pusher event data: $e");
     }
   }
 
@@ -225,49 +204,63 @@ class ChatController extends GetxController implements GetxService {
   // API: Get Chat Room
   // -------------------------------
   Future<void> getChatRooms() async {
-    Response response = await parser.getChatRooms(uid, receiverId);
+    try {
+      Response response = await parser.getChatRooms(uid, receiverId);
 
-    if (response.statusCode == 200) {
-      apiCalled = true;
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic data1 = myMap["data"];
-      dynamic data2 = myMap["data2"];
+      if (response.isSuccess) {
+        apiCalled = true;
+        Map<String, dynamic> myMap = response.jsonMap;
+        dynamic data1 = myMap["data"];
+        dynamic data2 = myMap["data2"];
 
-      if (data1 != null && data1['id'] != null && data1['id'] != '') {
-        roomId = data1['id'];
-      } else if (data2 != null && data2['id'] != null && data2['id'] != '') {
-        roomId = data2['id'];
+        if (data1 is Map && data1['id'] != null && data1['id'] != '') {
+          roomId = int.tryParse('${data1['id']}') ?? 0;
+        } else if (data2 is Map && data2['id'] != null && data2['id'] != '') {
+          roomId = int.tryParse('${data2['id']}') ?? 0;
+        }
+
+        await getChatList();
+        if (!isClosed) await initPusher();
+      } else if (response.statusCode == 404) {
+        createChatRooms();
+      } else {
+        apiCalled = true;
+        ApiChecker.checkApi(response);
       }
-
-      await getChatList();
-      await initPusher(); // Start Pusher after roomId is ready
-    } else if (response.statusCode == 404) {
-      createChatRooms();
-    } else {
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
       apiCalled = true;
-      ApiChecker.checkApi(response);
+      update();
     }
-    update();
   }
 
   // -------------------------------
   // API: Create Chat Room
   // -------------------------------
   Future<void> createChatRooms() async {
-    Response response = await parser.createChatRooms(uid, receiverId);
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      dynamic body = myMap["data"];
-      if (body != null && body != '') {
-        roomId = body['id'];
-        await getChatList();
-        await initPusher();
+    try {
+      Response response = await parser.createChatRooms(uid, receiverId);
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        dynamic body = myMap["data"];
+        if (body is Map) {
+          roomId = int.tryParse('${body['id']}') ?? 0;
+          await getChatList();
+          if (!isClosed) await initPusher();
+        }
+      } else {
+        ApiChecker.checkApi(response);
       }
-    } else {
-      ApiChecker.checkApi(response);
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   // -------------------------------
@@ -277,11 +270,11 @@ class ChatController extends GetxController implements GetxService {
     debugPrint('📥 Fetching chat list for room $roomId');
     if (roomId != 0) {
       Response response = await parser.getChatList(roomId);
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
         dynamic body = myMap["data"];
         _chatList = [];
-        body.forEach((data) {
+        ApiService.asMapList(body).forEach((data) {
           ChatListModel datas = ChatListModel.fromJson(data);
           _chatList.add(datas);
         });
@@ -302,6 +295,11 @@ class ChatController extends GetxController implements GetxService {
   Future<void> sendMessage() async {
     String msg = message.text.trim();
     if (msg.isEmpty) return;
+    final senderId = int.tryParse(uid);
+    if (senderId == null) {
+      showToast('Session expired!'.tr);
+      return;
+    }
 
     message.clear();
     //yourMessage = true;
@@ -310,7 +308,7 @@ class ChatController extends GetxController implements GetxService {
     ChatListModel newMessage = ChatListModel(
       id: DateTime.now().millisecondsSinceEpoch, // temporary ID
       roomId: roomId,
-      senderId: int.parse(uid),
+      senderId: senderId,
       // receiverId: int.parse(receiverId),
       message: msg,
       messageType: 0,
@@ -341,7 +339,7 @@ class ChatController extends GetxController implements GetxService {
     // yourMessage = false;
     // update();
 
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       debugPrint("📤 Message sent, waiting for Pusher update...");
 
       // getChatList();
@@ -380,9 +378,7 @@ class ChatController extends GetxController implements GetxService {
 
   @override
   void onClose() {
-    pusher.unsubscribe(channelName: "user-chat");
-
-    pusher.disconnect();
+    PusherManager.instance.release(_pusherOwner);
     super.onClose();
   }
 }

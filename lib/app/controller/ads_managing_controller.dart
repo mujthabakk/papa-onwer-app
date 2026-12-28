@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:adapty_flutter/adapty_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
@@ -204,40 +205,53 @@ class AdsManagingController extends GetxController implements GetxService {
   }
 
   Future<void> getServiceById() async {
-    final uid = int.tryParse(parser.getUID()) ?? parser.getUID();
-    var response = await parser.getListAds({
-      "uid": uid,
-    });
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      final raw = response.body['partner_ads'] ?? response.body['data'];
-      final adListingsData = raw is List ? List.from(raw.reversed) : [];
-      adListings.value = adListingsData
-          .whereType<Map>()
-          .map((json) =>
-              AdsManagingModel.fromJson(Map<String, dynamic>.from(json)))
-          .toList();
+    try {
+      final uid = int.tryParse(parser.getUID()) ?? parser.getUID();
+      var response = await parser.getListAds({
+        "uid": uid,
+      });
+      apiCalled = true;
+      if (response.isSuccess) {
+        final raw = response.jsonMap['partner_ads'] ?? response.jsonMap['data'];
+        final adListingsData = raw is List ? List.from(raw.reversed) : [];
+        adListings.value = adListingsData
+            .whereType<Map>()
+            .map((json) =>
+                AdsManagingModel.fromJson(Map<String, dynamic>.from(json)))
+            .toList();
+        isLoading.value = false;
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
       isLoading.value = false;
-    } else {
-      ApiChecker.checkApi(response);
+      update();
     }
-    update();
   }
 
   Future<void> deleteAds(int? id) async {
-    var response = await parser.postDeleteAd({"id": id});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      bool success = response.body['success'];
-      if (success) {
+    try {
+      var response = await parser.postDeleteAd({"id": id});
+      apiCalled = true;
+      if (response.isSuccess) {
         successToast('Your Ad is succesfully deleted !');
-        deleteAdListing(id!);
+        if (id != null) deleteAdListing(id);
+        isLoading.value = false;
+      } else {
+        ApiChecker.checkApi(response);
       }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
       isLoading.value = false;
-    } else {
-      ApiChecker.checkApi(response);
+      update();
     }
-    update();
   }
 
   Future<void> updateAdListing(
@@ -270,14 +284,14 @@ class AdsManagingController extends GetxController implements GetxService {
       var response = await parser.postUpdateAds(payload);
       apiCalled = true;
 
-      if (response.statusCode == 200) {
-        bool success = response.body['success'] ?? false;
+      if (response.isSuccess) {
+        bool success = response.jsonMap['success'] ?? false;
         if (success) {
           successToast('Your Ad is successfully updated!');
           await getServiceById();
         } else {
           showToast(
-              'Failed to update ad: ${response.body['message'] ?? 'Unknown error'}');
+              'Failed to update ad: ${response.jsonMap['message'] ?? 'Unknown error'}');
         }
       } else {
         ApiChecker.checkApi(response);
@@ -400,10 +414,10 @@ class AdsManagingController extends GetxController implements GetxService {
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             cover = body['image_name'];
             debugPrint(cover);

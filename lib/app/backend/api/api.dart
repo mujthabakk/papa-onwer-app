@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:ultimate_salon_owner_flutter/app/helper/session.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/app_country.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
@@ -12,6 +13,7 @@ class ApiService extends GetxService {
   final SharedPreferencesManager sharedPreferencesManager;
   static const String connectionIssue = 'Connection failed!';
   final int timeoutInSeconds = 30;
+  static const int uploadTimeoutInSeconds = 90;
 
   ApiService({
     required this.appBaseUrl,
@@ -30,6 +32,7 @@ class ApiService extends GetxService {
     final lang = _currentLang();
     final country = _appCountry();
     return {
+      'Accept': 'application/json',
       'X-App-Language': lang,
       'Accept-Language': lang,
       if (country.isNotEmpty) 'X-App-Country': country,
@@ -155,13 +158,12 @@ class ApiService extends GetxService {
       http.Response response = await http.get(
         Uri.parse(_withLangUri(uri)),
         headers: {
-          'Content-Type': 'application/json;',
           'Authorization': 'Bearer $token',
           ..._languageHeaders(),
         },
       ).timeout(Duration(seconds: timeoutInSeconds));
       _logResponse('GET', uri, response);
-      return parseResponse(response, uri);
+      return parseResponse(response, uri, sentToken: token);
     } catch (e) {
       _logError('GET', uri, e);
       return const Response(statusCode: 1, statusText: connectionIssue);
@@ -184,7 +186,6 @@ class ApiService extends GetxService {
           http.MultipartRequest('POST', Uri.parse(_withLangUri(uri)));
       request.headers.addAll({
         'Authorization': 'Bearer $token',
-        'Accept': 'application/json',
         ..._languageHeaders(),
       });
       _flattenMultipartFields(request.fields, body);
@@ -197,12 +198,12 @@ class ApiService extends GetxService {
               : file.path.split('/').last,
         ));
       }
-      final streamed = await request
-          .send()
-          .timeout(Duration(seconds: timeoutInSeconds));
-      final response = await http.Response.fromStream(streamed);
+      const limit = Duration(seconds: uploadTimeoutInSeconds);
+      final streamed = await request.send().timeout(limit);
+      final response =
+          await http.Response.fromStream(streamed).timeout(limit);
       _logResponse('POST-MULTIPART', uri, response);
-      return parseResponse(response, uri);
+      return parseResponse(response, uri, sentToken: token);
     } catch (e) {
       _logError('POST-MULTIPART', uri, e, params: body);
       return const Response(statusCode: 1, statusText: connectionIssue);
@@ -243,7 +244,12 @@ class ApiService extends GetxService {
     try {
       http.MultipartRequest request =
           http.MultipartRequest('POST', Uri.parse(_withLangUri(uri)));
-      request.headers.addAll(_languageHeaders());
+      // Signup uploads run before login, so the token is optional here.
+      final token = sharedPreferencesManager.getString('token') ?? '';
+      request.headers.addAll({
+        ..._languageHeaders(),
+        if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+      });
       for (MultipartBody multipart in multipartBody) {
         final bytes = await multipart.file.readAsBytes();
         final filename = multipart.file.name.isNotEmpty
@@ -255,10 +261,12 @@ class ApiService extends GetxService {
           filename: filename,
         ));
       }
-      http.Response response =
-          await http.Response.fromStream(await request.send());
+      const limit = Duration(seconds: uploadTimeoutInSeconds);
+      final streamed = await request.send().timeout(limit);
+      final response =
+          await http.Response.fromStream(streamed).timeout(limit);
       _logResponse('POST', uri, response);
-      return parseResponse(response, uri);
+      return parseResponse(response, uri, sentToken: token);
     } catch (e) {
       _logError('POST', uri, e, params: params);
       return const Response(statusCode: 1, statusText: connectionIssue);
@@ -282,7 +290,7 @@ class ApiService extends GetxService {
           )
           .timeout(Duration(seconds: timeoutInSeconds));
       _logResponse('POST', uri, response);
-      return parseResponse(response, appBaseUrl + uri);
+      return parseResponse(response, uri);
     } catch (e) {
       _logError('POST', uri, e, params: payload);
       return const Response(statusCode: 1, statusText: connectionIssue);
@@ -307,7 +315,7 @@ class ApiService extends GetxService {
         },
       ).timeout(Duration(seconds: timeoutInSeconds));
       _logResponse('POST', uri, response);
-      return parseResponse(response, uri);
+      return parseResponse(response, uri, sentToken: token);
     } catch (e) {
       _logError('POST', uri, e, params: payload);
       return const Response(statusCode: 1, statusText: connectionIssue);
@@ -329,46 +337,142 @@ class ApiService extends GetxService {
         },
       ).timeout(Duration(seconds: timeoutInSeconds));
       _logResponse('POST', uri, response);
-      return parseResponse(response, uri);
+      return parseResponse(response, uri, sentToken: token);
     } catch (e) {
       _logError('POST', uri, e);
       return const Response(statusCode: 1, statusText: connectionIssue);
     }
   }
 
-  Response parseResponse(http.Response res, String uri) {
+  Response parseResponse(
+    http.Response res,
+    String uri, {
+    String sentToken = '',
+  }) {
     dynamic body;
     try {
       body = jsonDecode(res.body);
-    } catch (e) {
-      e;
+    } catch (_) {
+      // Not JSON (for example an HTML error page): keep the real status code
+      // and the raw text in bodyString.
+      body = null;
     }
-    Response response = Response(
-      body: body != '' ? body : res.body,
-      bodyString: res.body.toString(),
+    var response = Response(
+      body: body,
+      bodyString: res.body,
       headers: res.headers,
       statusCode: res.statusCode,
       statusText: res.reasonPhrase,
     );
-    if (response.statusCode != 200 &&
-        response.body != null &&
-        response.body is! String) {
-      if (response.body.toString().startsWith('{errors: [{code:')) {
-        response = Response(
-            statusCode: response.statusCode,
-            body: response.body,
-            statusText: 'error');
-      } else if (response.body.toString().startsWith('{message')) {
-        response = Response(
-            statusCode: response.statusCode,
-            body: response.body,
-            statusText: response.body['message']);
-      }
-    } else if (response.statusCode != 200 && response.body == null) {
-      response = const Response(statusCode: 0, statusText: connectionIssue);
+    if (!isOk(response)) {
+      response = Response(
+        body: body,
+        bodyString: res.body,
+        headers: res.headers,
+        statusCode: res.statusCode,
+        statusText: errorMessage(response),
+      );
+    }
+    if (res.statusCode == 401 && _isSessionCall(uri)) {
+      SessionManager.expire(sharedPreferencesManager, sentToken);
     }
     return response;
   }
+
+  /// False for calls where 401 means "wrong password / code", and for logout.
+  static bool _isSessionCall(String uri) {
+    final path = uri.toLowerCase();
+    return !path.contains('login') &&
+        !path.contains('password') &&
+        !path.contains('otp') &&
+        !path.contains('logout');
+  }
+
+  /// True only for a 2xx answer that the server did not reject in the body.
+  /// The backend often sends HTTP 200 with `success: false`.
+  static bool isOk(Response? response) {
+    final status = response?.statusCode ?? 0;
+    if (status < 200 || status > 299) return false;
+    final body = response!.body;
+    if (body is Map) {
+      final success = body['success'];
+      return success != false && success?.toString() != 'false';
+    }
+    if (body == null) return (response.bodyString ?? '').trim().isEmpty;
+    return body is! String;
+  }
+
+  /// JSON object or an empty map. Never throws.
+  static Map<String, dynamic> parseMap(dynamic value) {
+    if (value is! Map) return <String, dynamic>{};
+    return value.map((key, item) => MapEntry(key.toString(), item));
+  }
+
+  /// JSON list or an empty list. Also reads lists the API saved as JSON text
+  /// (for example `images: "[]"`). Never throws.
+  static List<dynamic> asList(dynamic value) {
+    if (value is List) return value;
+    if (value is String && value.trimLeft().startsWith('[')) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is List) return decoded;
+      } catch (_) {}
+    }
+    return <dynamic>[];
+  }
+
+  /// List of JSON objects; anything else in the list is skipped.
+  static List<Map<String, dynamic>> asMapList(dynamic value) =>
+      asList(value).whereType<Map>().map(parseMap).toList();
+
+  /// Adds encoded query parameters to a path. Null and empty values are left
+  /// out.
+  static String withQuery(String path, Map<String, dynamic> params) {
+    final clean = <String, String>{
+      for (final entry in params.entries)
+        if (entry.value != null && entry.value.toString().isNotEmpty)
+          entry.key: entry.value.toString(),
+    };
+    if (clean.isEmpty) return path;
+    return '$path?${Uri(queryParameters: clean).query}';
+  }
+
+  /// Text that is safe to show to the user, whatever shape the error has.
+  static String errorMessage(Response? response) {
+    final status = response?.statusCode ?? 0;
+    if (status <= 1) return connectionIssue;
+    final body = parseMap(response!.body);
+    final message = _flattenMessage(body['message']);
+    if (message.toLowerCase().startsWith('validation error')) {
+      // Laravel sends the field errors as `errors`, or unnamed as `0`.
+      final details = _flattenMessage(body['errors'] ?? body['0']);
+      if (details.isNotEmpty) return details;
+    }
+    if (message.isNotEmpty) return message;
+    final error = _flattenMessage(body['error'] ?? body['errors']);
+    if (error.isNotEmpty) return error;
+    if (status == 401) return 'Session expired!';
+    if (status >= 500) return 'Server error. Please try again later.';
+    return 'Something went wrong';
+  }
+
+  static String _flattenMessage(dynamic value) {
+    if (value == null || value is bool) return '';
+    if (value is Map) return _flattenMessage(value.values.toList());
+    if (value is List) {
+      return value.map(_flattenMessage).where((e) => e.isNotEmpty).join('\n');
+    }
+    final text = value.toString().trim();
+    return text == 'null' ? '' : text;
+  }
+}
+
+extension ApiResponse on Response {
+  /// See [ApiService.isOk].
+  bool get isSuccess => ApiService.isOk(this);
+
+  /// The body as a map; empty when it is not a JSON object.
+  Map<String, dynamic> get jsonMap => ApiService.parseMap(body);
 }
 
 class MultipartBody {

@@ -1,3 +1,6 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/services/push_notification_service.dart';
+import 'dart:async';
+
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/constants.dart';
@@ -81,8 +84,18 @@ class LoginParser {
 
   Future<Response> updateProfile(var body, var token) async {
     var response =
-        await apiService.postPrivate(AppConstants.updateFCM, body, token);
+        await apiService.postPrivate(AppConstants.profileUpdate, body, token);
+    unawaited(_registerDevice(token.toString()));
     return response;
+  }
+
+  /// Tells the server which phone this account is on now.
+  /// Skipped until Firebase has given a token; the push service registers
+  /// the phone as soon as one arrives.
+  Future<void> _registerDevice(String login) async {
+    if (Get.isRegistered<PushNotificationService>()) {
+      await Get.find<PushNotificationService>().registerDevice();
+    }
   }
 
   String getFcmToken() {
@@ -98,9 +111,9 @@ class LoginParser {
     sharedPreferencesManager.putString('language', code);
   }
 
-  void saveCredentials(String email, String password) {
-    sharedPreferencesManager.putString('saved_email', email);
-    sharedPreferencesManager.putString('saved_password', password);
+  /// Only the email / phone is remembered, never the password.
+  void saveLoginName(String value) {
+    sharedPreferencesManager.putString('saved_email', value);
     sharedPreferencesManager.putBool('remember_login', true);
   }
 
@@ -108,18 +121,8 @@ class LoginParser {
     return sharedPreferencesManager.getString('saved_email') ?? '';
   }
 
-  String getSavedPassword() {
-    return sharedPreferencesManager.getString('saved_password') ?? '';
-  }
-
   bool rememberLogin() {
     return sharedPreferencesManager.getBool('remember_login');
-  }
-
-  void clearCredentials() {
-    sharedPreferencesManager.clearKey('saved_email');
-    sharedPreferencesManager.clearKey('saved_password');
-    sharedPreferencesManager.clearKey('remember_login');
   }
 
   bool haveLoggedIn() {

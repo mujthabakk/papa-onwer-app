@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/api/products_parse.dart';
@@ -39,17 +40,24 @@ class ProductCompleteHistoryController extends GetxController
   }
 
   Future<void> load(dynamic id) async {
-    apiCalled = false;
-    update();
-    final response = await parser.getProductHistory(id);
-    apiCalled = true;
-    if (response.statusCode == 200 && response.body is Map) {
-      bundle = ProductHistoryBundle.fromResponse(
-          Map<String, dynamic>.from(response.body));
-    } else if (response.statusCode != 200) {
-      ApiChecker.checkApi(response);
+    try {
+      apiCalled = false;
+      update();
+      final response = await parser.getProductHistory(id);
+      apiCalled = true;
+      if (response.isSuccess && response.body is Map) {
+        bundle = ProductHistoryBundle.fromResponse(
+            response.jsonMap);
+      } else if (!response.isSuccess) {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   String money(num? amount) {

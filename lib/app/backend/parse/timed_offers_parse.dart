@@ -55,12 +55,6 @@ class TimedOffersParser {
   }
 
   Future<Response> getPartnerOffer({int? campaignId}) async {
-    final query = campaignId == null
-        ? '?uid=$uid'
-        : '?uid=$uid&campaign_id=$campaignId';
-    final getRes =
-        await apiService.getPrivate('$_getPartnerOffer$query', token);
-    if (getRes.statusCode == 200) return getRes;
     return apiService.postPrivate(
       _getPartnerOffer,
       {

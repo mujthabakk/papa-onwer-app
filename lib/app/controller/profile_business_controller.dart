@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -73,56 +74,63 @@ class ProfileCategoriesController extends GetxController
   }
 
   Future<void> getCateById() async {
-    var response = await parser.getCateById();
-    apiCalled = true;
-    debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      debugPrint(myMap.toString());
-      _timesList = [];
-      var data = myMap['data'];
-      ProfileModel profileData = ProfileModel.fromJson(data);
-      _profileInfo = profileData;
-      cover = _profileInfo.cover.toString();
-      haveStylist = _profileInfo.haveStylist == 1 ? true : false;
-      haveShop = _profileInfo.haveShop == 1 ? true : false;
-      haveHome = _profileInfo.serviceAtHome == 1 ? true : false;
-      salonNameTextEditor.text = profileInfo.name.toString();
-      aboutTextEditor.text = profileInfo.about.toString();
-      addressTextEditor.text = profileInfo.address.toString();
-      websiteTextEditor.text = profileInfo.website.toString();
+    try {
+      var response = await parser.getCateById();
+      apiCalled = true;
+      debugPrint(response.bodyString);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        debugPrint(myMap.toString());
+        _timesList = [];
+        var data = myMap['data'];
+        ProfileModel profileData = ProfileModel.fromJson(data);
+        _profileInfo = profileData;
+        cover = _profileInfo.cover.toString();
+        haveStylist = _profileInfo.haveStylist == 1 ? true : false;
+        haveShop = _profileInfo.haveShop == 1 ? true : false;
+        haveHome = _profileInfo.serviceAtHome == 1 ? true : false;
+        salonNameTextEditor.text = profileInfo.name.toString();
+        aboutTextEditor.text = profileInfo.about.toString();
+        addressTextEditor.text = profileInfo.address.toString();
+        websiteTextEditor.text = profileInfo.website.toString();
 
-      zipCodeTextEditor.text = profileInfo.zipcode.toString();
-      latTextEditor.text = profileInfo.lat.toString();
-      lngTextEditor.text = profileInfo.lng.toString();
+        zipCodeTextEditor.text = profileInfo.zipcode.toString();
+        latTextEditor.text = profileInfo.lat.toString();
+        lngTextEditor.text = profileInfo.lng.toString();
 
-      bankNameTextEditor.text = profileInfo.bankName.toString();
-      bankIFSCTextEditor.text = profileInfo.bankIfsc.toString();
-      bankCNameTextEditor.text = profileInfo.bankCustomerName.toString();
-      accNoTextEditor.text = profileInfo.bankAccountNumber.toString();
+        bankNameTextEditor.text = profileInfo.bankName.toString();
+        bankIFSCTextEditor.text = profileInfo.bankIfsc.toString();
+        bankCNameTextEditor.text = profileInfo.bankCustomerName.toString();
+        accNoTextEditor.text = profileInfo.bankAccountNumber.toString();
 
-      panTextEditor.text = profileInfo.pan.toString();
-      gstTextEditor.text = profileInfo.vat.toString();
-      whatsappTextEditor.text = profileInfo.whatsappNumber.toString();
+        panTextEditor.text = profileInfo.pan.toString();
+        gstTextEditor.text = profileInfo.vat.toString();
+        whatsappTextEditor.text = profileInfo.whatsappNumber.toString();
 
-      if (profileInfo.timing != 'NA') {
-        var times = jsonDecode(profileInfo.timing.toString());
-        times.forEach((element) {
-          TimingModel datas = TimingModel.fromJson(element);
-          _timesList.add(datas);
-        });
+        if (profileInfo.timing != 'NA') {
+          var times = ApiService.asList(profileInfo.timing.toString());
+          times.forEach((element) {
+            TimingModel datas = TimingModel.fromJson(element);
+            _timesList.add(datas);
+          });
+        }
+        parser.saveId(profileInfo.id.toString());
+        parser.saveLocation(
+          cid: profileInfo.cid,
+          lat: profileInfo.lat,
+          lng: profileInfo.lng,
+        );
+        update();
+      } else {
+        ApiChecker.checkApi(response);
       }
-      parser.saveId(profileInfo.id.toString());
-      parser.saveLocation(
-        cid: profileInfo.cid,
-        lat: profileInfo.lat,
-        lng: profileInfo.lng,
-      );
       update();
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void updateStylist(bool status) {
@@ -197,10 +205,10 @@ class ProfileCategoriesController extends GetxController
           barrierDismissible: false);
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             cover = body['image_name'];
             debugPrint(cover);
@@ -263,7 +271,7 @@ class ProfileCategoriesController extends GetxController
   }
 
   void getCurrentLocation() async {
-    print('get location');
+    debugPrint('get location');
     LocationPermission permission;
 
     // Check if location services are enabled.
@@ -456,7 +464,7 @@ class ProfileCategoriesController extends GetxController
     Response response = await parser.updateSalon(body);
     Get.back();
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       SharedPreferences? sharedPreferences;
       sharedPreferences = await SharedPreferences.getInstance();
       sharedPreferences.setString('name', salonNameTextEditor.text);

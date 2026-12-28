@@ -29,7 +29,7 @@ class SignUpParser {
   }
 
   Future<Response> verifyOTP(dynamic param) async {
-    return await apiService.postPublic(AppConstants.verifyOTPEmail, param);
+    return await apiService.postPublic(AppConstants.verifyOTP, param);
   }
 
   String getSMSName() {
@@ -38,23 +38,17 @@ class SignUpParser {
   }
 
   Future<Response> getActiveCountries({String? country, String? lang}) async {
-    var uri = AppConstants.getActiveCountries;
-    final qs = <String>[];
-    if (country != null && country.isNotEmpty) {
-      qs.add('country=$country');
-    }
-    if (lang != null && lang.isNotEmpty) {
-      qs.add('lang=$lang');
-    }
-    if (qs.isNotEmpty) {
-      uri = '$uri?${qs.join('&')}';
-    }
-    return await apiService.getPublic(uri);
+    return await apiService.getPublic(ApiService.withQuery(
+      AppConstants.getActiveCountries,
+      {'country': country, 'lang': lang},
+    ));
   }
 
   Future<Response> getActiveCities(String country) async {
-    return await apiService.getPublic(
-        '${AppConstants.getHomeCities}?country=$country');
+    return await apiService.getPublic(ApiService.withQuery(
+      AppConstants.getHomeCities,
+      {'country': country},
+    ));
   }
 
   Future<Response> getHomeCities() async {
@@ -77,23 +71,6 @@ class SignUpParser {
     final body = <String, dynamic>{
       if (country != null && country.isNotEmpty) 'country': country,
     };
-    const paths = [
-      AppConstants.registerGetTypes,
-      AppConstants.registerGetTypesAlias,
-      AppConstants.authGetUserTypes,
-    ];
-    Response? last;
-    for (final path in paths) {
-      last = await apiService.postPublic(path, body);
-      if (last.statusCode == 200) return last;
-    }
-    for (final path in paths) {
-      final qs = (country != null && country.isNotEmpty)
-          ? '$path?country=$country'
-          : path;
-      last = await apiService.getPublic(qs);
-      if (last.statusCode == 200) return last;
-    }
-    return last ?? Response(statusCode: 404);
+    return apiService.postPublic(AppConstants.registerGetTypes, body);
   }
 }

@@ -24,7 +24,7 @@ class AddStylistParser {
   }
 
   Future<Response> onUpdateService(var body) async {
-    var response = await apiService.postPrivate(AppConstants.updateSalon, body,
+    var response = await apiService.postPrivate(AppConstants.specialistUpdate, body,
         sharedPreferencesManager.getString('token') ?? '');
     return response;
   }

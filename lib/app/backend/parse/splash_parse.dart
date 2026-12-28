@@ -33,10 +33,7 @@ class SplashParser {
         },
       );
     }
-    final uri = (uid != null && uid.isNotEmpty)
-        ? '${AppConstants.getAppSettings}?uid=$uid'
-        : AppConstants.getAppSettings;
-    return apiService.getPublic(uri);
+    return apiService.getPublic(AppConstants.getAppSettings);
   }
 
   String getLanguagesCode() {
@@ -82,9 +79,6 @@ class SplashParser {
     sharedPreferencesManager.putDouble('allowDistance', allowDistance);
   }
 
-  void saveDeviceToken(String token) {
-    sharedPreferencesManager.putString('fcm_token', token);
-  }
 
   bool haveLoggedIn() {
     final token = sharedPreferencesManager.getString('token') ?? '';

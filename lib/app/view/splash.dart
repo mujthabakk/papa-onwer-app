@@ -43,7 +43,11 @@ class _SplashScreenState extends State<SplashScreen> {
       splash.getConfigData(),
       () async {
         if (locale == null) return true;
-        await locale.bootstrap(applyLocale: false);
+        try {
+          await locale.bootstrap(applyLocale: false);
+        } catch (e) {
+          debugPrint('Locale could not be loaded: $e');
+        }
         return true;
       }(),
     ]);

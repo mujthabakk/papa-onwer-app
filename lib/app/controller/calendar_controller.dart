@@ -1,5 +1,6 @@
 /*Papabear*/
 import 'dart:math';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
@@ -128,9 +129,9 @@ class CalendarsController extends GetxController implements GetxService {
       Response response = await parser.getCalendarView();
       _list = [];
       final List<Meeting> meetings = <Meeting>[];
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         final myMap = response.body is Map
-            ? Map<String, dynamic>.from(response.body)
+            ? response.jsonMap
             : <String, dynamic>{};
         final body = myMap['data'];
         final rows = body is List ? body : const [];
@@ -203,9 +204,9 @@ class CalendarsController extends GetxController implements GetxService {
         "type": parser.getType()
       };
       Response response = await parser.getByDate(param);
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         final myMap = response.body is Map
-            ? Map<String, dynamic>.from(response.body)
+            ? response.jsonMap
             : <String, dynamic>{};
         final body = myMap['data'];
         final rows = body is List ? body : const [];

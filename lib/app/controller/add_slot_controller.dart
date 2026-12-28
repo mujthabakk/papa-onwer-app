@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -166,28 +167,35 @@ class AddSlotController extends GetxController implements GetxService {
   }
 
   Future<void> getSlotData() async {
-    Response response = await parser.getSlotbyId(slotId);
-    apiCalled = true;
-    update();
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var data = myMap['data'];
-      _slotList = [];
-      SlotListModel slotInfo = SlotListModel.fromJson(data);
-      _slotData = slotInfo;
-      dayName = dayList[_slotData.weekId as int];
-      _slotList = (_slotData.slots as List<SlotsModel>)
-          .map((slot) => SlotsModel(
-                startTime: SlotTime.to12Hour(slot.startTime),
-                endTime: SlotTime.to12Hour(slot.endTime),
-                available: slot.available,
-              ))
-          .toList();
+    try {
+      Response response = await parser.getSlotbyId(slotId);
+      apiCalled = true;
       update();
-    } else {
-      ApiChecker.checkApi(response);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var data = myMap['data'];
+        _slotList = [];
+        SlotListModel slotInfo = SlotListModel.fromJson(data);
+        _slotData = slotInfo;
+        dayName = dayList[_slotData.weekId as int];
+        _slotList = (_slotData.slots as List<SlotsModel>)
+            .map((slot) => SlotsModel(
+                  startTime: SlotTime.to12Hour(slot.startTime),
+                  endTime: SlotTime.to12Hour(slot.endTime),
+                  available: slot.available,
+                ))
+            .toList();
+        update();
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   Future<void> openTimePicker() async {
@@ -482,7 +490,7 @@ class AddSlotController extends GetxController implements GetxService {
       Response response = await parser.onCreateTimeSlot(param);
       Get.back();
 
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         Get.find<SlotController>().getList();
         _showDialog(
             title: 'Success', message: 'Slots have been saved successfully.');
@@ -492,7 +500,7 @@ class AddSlotController extends GetxController implements GetxService {
         });
       } else if (response.statusCode == 500) {
         debugPrint(response.bodyString);
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+        Map<String, dynamic> myMap = response.jsonMap;
         _showDialog(
             title: 'Server Error',
             message:
@@ -549,7 +557,7 @@ class AddSlotController extends GetxController implements GetxService {
       Response response = await parser.onUpdateSlots(param);
       Get.back();
 
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         Get.find<SlotController>().getList();
         _showDialog(
             title: 'Success', message: 'Slots have been updated successfully.');
@@ -580,53 +588,67 @@ class AddSlotController extends GetxController implements GetxService {
   }
 
   Future<void> getCateByIdShop() async {
-    var response = await parser.getCateById();
-    apiCalled = true;
-    debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      debugPrint(myMap.toString());
-      _timesList = [];
-      var data = myMap['data'];
-      ProfileModel profileData = ProfileModel.fromJson(data);
-      _profileInfo = profileData;
+    try {
+      var response = await parser.getCateById();
+      apiCalled = true;
+      debugPrint(response.bodyString);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        debugPrint(myMap.toString());
+        _timesList = [];
+        var data = myMap['data'];
+        ProfileModel profileData = ProfileModel.fromJson(data);
+        _profileInfo = profileData;
 
-      if (profileInfo.timing != 'NA') {
-        var times = jsonDecode(profileInfo.timing.toString());
-        times.forEach((element) {
-          TimingModel datas = TimingModel.fromJson(element);
-          _timesList.add(datas);
-        });
+        if (profileInfo.timing != 'NA') {
+          var times = ApiService.asList(profileInfo.timing.toString());
+          times.forEach((element) {
+            TimingModel datas = TimingModel.fromJson(element);
+            _timesList.add(datas);
+          });
+        }
+        update();
+      } else {
+        ApiChecker.checkApi(response);
       }
       update();
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   Future<void> getCateByIdFreelancer() async {
-    var response = await parser.getIndividualById();
-    apiCalled = true;
-    debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      debugPrint(myMap.toString());
-      _timesList = [];
-      var data = myMap['data'];
-      IndividualInfoModel invidualData = IndividualInfoModel.fromJson(data);
-      _individualInfo = invidualData;
+    try {
+      var response = await parser.getIndividualById();
+      apiCalled = true;
+      debugPrint(response.bodyString);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        debugPrint(myMap.toString());
+        _timesList = [];
+        var data = myMap['data'];
+        IndividualInfoModel invidualData = IndividualInfoModel.fromJson(data);
+        _individualInfo = invidualData;
 
-      if (individualInfo.timing != 'NA') {
-        var times = jsonDecode(individualInfo.timing.toString());
-        times.forEach((element) {
-          TimingModel datas = TimingModel.fromJson(element);
-          _timesList.add(datas);
-        });
+        if (individualInfo.timing != 'NA') {
+          var times = ApiService.asList(individualInfo.timing.toString());
+          times.forEach((element) {
+            TimingModel datas = TimingModel.fromJson(element);
+            _timesList.add(datas);
+          });
+        }
+      } else {
+        ApiChecker.checkApi(response);
       }
-    } else {
-      ApiChecker.checkApi(response);
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 }

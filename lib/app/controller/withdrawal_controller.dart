@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -6,8 +7,8 @@ import 'package:ultimate_salon_owner_flutter/app/backend/parse/withdrawals_parse
 import 'package:ultimate_salon_owner_flutter/app/controller/services_categories_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/services_names_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/router.dart';
-import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/currency_helper.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/app_loader.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
 
 class WithdrawalsController extends GetxController implements GetxService {
@@ -32,46 +33,15 @@ class WithdrawalsController extends GetxController implements GetxService {
   List<Withdrawal> _withdrawalRequests = <Withdrawal>[];
   List<Withdrawal> get withdrawalRequests => _withdrawalRequests;
 
-  void addWithdrawalRequest(request) {
-    _withdrawalRequests.add(request);
-  }
-
-  // void withdraw(num amount) {
-  //   if (amount <= totalAmount) {
-  //     totalAmount -= amount;
-  //     addWithdrawalRequest(Withdrawal(
-  //       id: int.parse((withdrawalRequests.length + 1).toString()),
-  //       withdrawalDate: '2024-06-13',
-  //       amount: amount,
-  //       status: 'Pending',
-  //       uid: int.parse(parser.getUID()),
-  //     ));
-  //     createWithdrawal(amount);
-  //   }
-  // }
+  bool _submitting = false;
 
   void withdraw(num amount) {
-    // Total wallet balance = totalAmount + codCommission
-    // Available for withdrawal = (totalAmount + codCommission) - codCommission = totalAmount
-    num availableForWithdrawal = totalAmount; // This is what user can withdraw
-
-    if (amount <= availableForWithdrawal) {
-      // Deduct from totalAmount
-      totalAmount -= amount;
-
-      addWithdrawalRequest(Withdrawal(
-        id: int.parse((withdrawalRequests.length + 1).toString()),
-        withdrawalDate: '2025-07-15',
-        amount: amount,
-        status: 'Pending',
-        uid: int.parse(parser.getUID()),
-      ));
-      createWithdrawal(amount);
-    } else {
-      // Show error message
+    if (amount > totalAmount) {
       showToast(
-          'Insufficient balance. Available: ${CurrencyHelper.format(availableForWithdrawal)}');
+          'Insufficient balance. Available: ${CurrencyHelper.format(totalAmount)}');
+      return;
     }
+    createWithdrawal(amount);
   }
 
   WithdrawalsController({required this.parser});
@@ -89,140 +59,116 @@ class WithdrawalsController extends GetxController implements GetxService {
     // }
   }
 
-  // Future<void> createWithdrawal(int amount) async {
-  //   var response = await parser
-  //       .postCreateWithdrawals({"uid": parser.getUID(), "amount": amount});
-  //   apiCalled = true;
-  //   if (response.statusCode == 200) {
-  //     bool success = response.body['success'];
-  //     if (success) {
-  //       successToast('Your Ad is succesfully updated !');
-  //     }
-
-  //     isLoading.value = false;
-  //   } else {
-  //     ApiChecker.checkApi(response);
-  //   }
-  //   update();
-  // }
-
+  /// The balance and the list change only after the server has accepted.
   Future<void> createWithdrawal(num amount) async {
-    if (parser.getUID == '' || amount == 0) {
+    final uid = int.tryParse(parser.getUID()) ?? 0;
+    if (uid <= 0 || amount <= 0) {
       showToast('Please enter withdrawal amount');
       return;
     }
+    if (_submitting) return;
+    _submitting = true;
 
-    Get.dialog(
-      SimpleDialog(
-        children: [
-          Row(
-            children: [
-              const SizedBox(
-                width: 30,
-              ),
-              const CircularProgressIndicator(
-                color: ThemeProvider.appColor,
-              ),
-              const SizedBox(
-                width: 30,
-              ),
-              SizedBox(
-                  child: Text(
-                "Please wait".tr,
-                style: const TextStyle(fontFamily: 'bold'),
-              )),
-            ],
-          )
-        ],
-      ),
-      barrierDismissible: false,
-    );
+    var submitted = false;
+    try {
+      final response = await AppLoader.run(
+        () => parser.postCreateWithdrawals({"uid": uid, "amount": amount}),
+      );
+      submitted = response.isSuccess;
+      if (!submitted) ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      _submitting = false;
+    }
 
-    var body = {
-      "uid": parser.getUID(),
-      "amount": amount,
-    };
-    apiCalled = true;
-
-    var response = await parser.postCreateWithdrawals(body);
-    if (response.statusCode == 200) {
-      Get.back();
-
-      debugPrint(response.bodyString);
-      // Get.find<ServicesController>().getServices();
+    if (submitted) {
       successToast('Withdrawal request succesfully submitted !');
-      getWithdrawalHistoryById();
-      onBack();
-    } else {
-      ApiChecker.checkApi(response);
+      await getWithdrawalHistoryById();
     }
     update();
   }
 
   Future<void> getWithdrawalHistoryById() async {
-    var response = await parser.getWithdrawalHistory({"uid": parser.getUID()});
-    apiCalled = true;
-    debugPrint(response.bodyString);
+    try {
+      var response = await parser.getWithdrawalHistory({"uid": parser.getUID()});
+      apiCalled = true;
+      debugPrint(response.bodyString);
 
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      WithdrawalResponse withdrawalResponse =
-          WithdrawalResponse.fromJson(myMap);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        WithdrawalResponse withdrawalResponse =
+            WithdrawalResponse.fromJson(myMap);
 
-      _withdrawalRequests.clear();
-      _withdrawalRequests.addAll(withdrawalResponse.withdrawals);
+        _withdrawalRequests.clear();
+        _withdrawalRequests.addAll(withdrawalResponse.withdrawals);
 
-      totalAmount = withdrawalResponse.totalAmount;
-      codCommission = withdrawalResponse.codCommission;
-      codCommissionPercentage = withdrawalResponse.codCommissionPercentage;
+        totalAmount = withdrawalResponse.totalAmount;
+        codCommission = withdrawalResponse.codCommission;
+        codCommissionPercentage = withdrawalResponse.codCommissionPercentage;
 
-      // Debug the values
-      debugPrint('API totalAmount: $totalAmount');
-      debugPrint('API CODCommission: $codCommission');
-      debugPrint('API CODCommissionPercentage: $codCommissionPercentage');
-      debugPrint('Total Wallet Balance: ${totalAmount + codCommission}');
-      debugPrint('Available for Withdrawal: $totalAmount');
+        // Debug the values
+        debugPrint('API totalAmount: $totalAmount');
+        debugPrint('API CODCommission: $codCommission');
+        debugPrint('API CODCommissionPercentage: $codCommissionPercentage');
+        debugPrint('Total Wallet Balance: ${totalAmount + codCommission}');
+        debugPrint('Available for Withdrawal: $totalAmount');
 
+        isLoading = false;
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
       isLoading = false;
-    } else {
-      ApiChecker.checkApi(response);
+      update();
     }
-    update();
   }
 
   Future<void> getWithdrawalHistoryByIdDate(
       String startDate, String endDate) async {
-    var response = await parser.getWithdrawalHistoryDate(
-        {"uid": parser.getUID(), "start_date": startDate, "end_date": endDate});
-    apiCalled = true;
+    try {
+      var response = await parser.getWithdrawalHistoryDate(
+          {"uid": parser.getUID(), "start_date": startDate, "end_date": endDate});
+      apiCalled = true;
 
-    debugPrint(response.bodyString);
+      debugPrint(response.bodyString);
 
-    if (response.statusCode == 200) {
-      // Directly use the response body as it is already a Map<String, dynamic>
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess) {
+        // Directly use the response body as it is already a Map<String, dynamic>
+        Map<String, dynamic> myMap = response.jsonMap;
 
-      WithdrawalResponse withdrawalResponse =
-          WithdrawalResponse.fromJson(myMap);
+        WithdrawalResponse withdrawalResponse =
+            WithdrawalResponse.fromJson(myMap);
 
-      _withdrawalRequests.clear();
+        _withdrawalRequests.clear();
 
-      _withdrawalRequests.addAll(withdrawalResponse.withdrawals);
+        _withdrawalRequests.addAll(withdrawalResponse.withdrawals);
 
-      //totalAmount = withdrawalResponse.totalAmount;
-      // codCommission = withdrawalResponse.codCommission;
+        //totalAmount = withdrawalResponse.totalAmount;
+        // codCommission = withdrawalResponse.codCommission;
 
-      // Map each item in the list to a Withdrawal object and add to the list
-      // body.forEach((data) {
-      //   _withdrawalRequests.add(Withdrawal.fromJson(data));
-      // });
+        // Map each item in the list to a Withdrawal object and add to the list
+        // body.forEach((data) {
+        //   _withdrawalRequests.add(Withdrawal.fromJson(data));
+        // });
 
-      // Update the loading status
+        // Update the loading status
+        isLoading = false;
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
       isLoading = false;
-    } else {
-      ApiChecker.checkApi(response);
+      update();
     }
-    update();
   }
 
   void onBack() {

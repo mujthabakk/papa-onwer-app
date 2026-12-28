@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -155,8 +156,8 @@ class IndividualProfileController extends GetxController
     }
     try {
       final response = await parser.fetchCategories();
-      if (response.statusCode != 200 || response.body is! Map) return;
-      final rows = response.body['data'];
+      if (!response.isSuccess || response.body is! Map) return;
+      final rows = response.jsonMap['data'];
       if (rows is! List) return;
       final map = <int, String>{};
       for (final row in rows) {
@@ -213,13 +214,11 @@ class IndividualProfileController extends GetxController
     final timing = individualInfo.timing;
     if (timing != null && timing != 'NA' && timing.trim().isNotEmpty) {
       try {
-        final times = jsonDecode(timing);
-        if (times is List) {
-          for (final element in times) {
-            if (element is Map) {
-              _timesList.add(
-                  TimingModel.fromJson(Map<String, dynamic>.from(element)));
-            }
+        final times = ApiService.asList(timing);
+        for (final element in times) {
+          if (element is Map) {
+            _timesList.add(
+                TimingModel.fromJson(Map<String, dynamic>.from(element)));
           }
         }
       } catch (_) {}
@@ -242,25 +241,32 @@ class IndividualProfileController extends GetxController
   }
 
   Future<void> getCateById() async {
-    var response = await parser.getIndividualById();
-    apiCalled = true;
-    debugPrint(response.bodyString);
-    if (response.statusCode == 200 &&
-        response.body is Map &&
-        response.body['data'] is Map) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      debugPrint(myMap.toString());
-      _applyProfileData(Map<String, dynamic>.from(myMap['data']));
-      await resolveCategoryNames();
+    try {
+      var response = await parser.getIndividualById();
+      apiCalled = true;
+      debugPrint(response.bodyString);
+      if (response.isSuccess &&
+          response.body is Map &&
+          response.jsonMap['data'] is Map) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        debugPrint(myMap.toString());
+        _applyProfileData(Map<String, dynamic>.from(myMap['data']));
+        await resolveCategoryNames();
+        update();
+      } else if (response.statusCode == 404) {
+        // Stale prefs id (e.g. "1") must not be reused for category update.
+        parser.clearSavedProfileId();
+        debugPrint('Individual profile not found; showing empty edit form');
+      } else {
+        ApiChecker.checkApi(response);
+      }
       update();
-    } else if (response.statusCode == 404) {
-      // Stale prefs id (e.g. "1") must not be reused for category update.
-      parser.clearSavedProfileId();
-      debugPrint('Individual profile not found; showing empty edit form');
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void selectFromGallery(String kind) async {
@@ -296,10 +302,10 @@ class IndividualProfileController extends GetxController
       );
       Response response = await parser.uploadImage(_selectedImage as XFile);
       Get.back();
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         _selectedImage = null;
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             final imageName = body['image_name'].toString().trim();
             cover.value = imageName;
@@ -364,7 +370,7 @@ class IndividualProfileController extends GetxController
   }
 
   void getCurrentLocation() async {
-    print('get location');
+    debugPrint('get location');
     LocationPermission permission;
 
     // Check if location services are enabled.
@@ -555,7 +561,7 @@ class IndividualProfileController extends GetxController
     Response response = await parser.updateIndividual(body);
     Get.back();
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       SharedPreferences? sharedPreferences;
       sharedPreferences = await SharedPreferences.getInstance();
       ProfileController profileController = Get.find<ProfileController>();

@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -32,6 +33,7 @@ import 'package:ultimate_salon_owner_flutter/app/controller/slot_controller.dart
 import 'package:ultimate_salon_owner_flutter/app/controller/stylist_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/withdrawal_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/router.dart';
+import 'package:ultimate_salon_owner_flutter/app/helper/session.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/app_nav.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/tax_helper.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/theme.dart';
@@ -105,11 +107,8 @@ class ProfileController extends GetxController
     if (!parser.sharedPreferencesManager.hasOwnerSession()) return;
     var applied = false;
     try {
-      var response = await parser.getProfileById();
-      if (response.statusCode != 200) {
-        response = await parser.getOwnerInfo();
-      }
-      if (response.statusCode == 200) {
+      final response = await parser.getProfileById();
+      if (response.isSuccess) {
         TaxHelper.applyFromBody(response.body);
         availablePlans.assignAll(
           UpgradePlanModel.extractAvailablePlans(response.body),
@@ -129,7 +128,7 @@ class ProfileController extends GetxController
     // PDF: also bind unlock flags from getMyStatus (authoritative for PRO menus).
     try {
       final status = await parser.getMyUpgradeStatus();
-      if (status.statusCode == 200) {
+      if (status.isSuccess) {
         final plan = PartnerPlanModel.extract(status.body);
         if (plan != null) {
           applyPlan(plan);
@@ -161,23 +160,28 @@ class ProfileController extends GetxController
   }
 
   Future<void> getMyReviews() async {
-    var response = await parser.getMyReviews();
-    // apiCalled = true;
-    _ownerReviewsList = [];
-    update();
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-
-      body.forEach((data) {
-        OwnerReviewsModel reviews = OwnerReviewsModel.fromJson(data);
-        _ownerReviewsList.add(reviews);
-      });
+    try {
+      var response = await parser.getMyReviews();
+        _ownerReviewsList = [];
       update();
-    } else {
-      ApiChecker.checkApi(response);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+
+        ApiService.asMapList(body).forEach((data) {
+          OwnerReviewsModel reviews = OwnerReviewsModel.fromJson(data);
+          _ownerReviewsList.add(reviews);
+        });
+        update();
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      update();
     }
-    update();
   }
 
   void onHistory() {
@@ -634,8 +638,8 @@ class ProfileController extends GetxController
     Response response = await parser.onDelete();
     Get.back();
 
-    if (response.statusCode == 200) {
-      parser.clearAccount();
+    if (response.isSuccess) {
+      await SessionManager.clear(parser.sharedPreferencesManager);
       Get.dialog(
         AlertDialog(
           shape: RoundedRectangleBorder(
@@ -667,9 +671,7 @@ class ProfileController extends GetxController
           actions: [
             ElevatedButton(
               onPressed: () {
-                parser.clearAccount();
-                Get.back();
-                Get.toNamed(AppRouter.getInitialRoute());
+                Get.offAllNamed(AppRouter.getInitialRoute());
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: ThemeProvider.appColor,
@@ -727,15 +729,9 @@ class ProfileController extends GetxController
           ],
         ),
         barrierDismissible: false);
-    Response response = await parser.logout();
-    Get.back();
-    if (response.statusCode == 200) {
-      parser.clearAccount();
-      Get.toNamed(AppRouter.getInitialRoute());
-      update();
-    } else {
-      ApiChecker.checkApi(response);
-    }
-    update();
+    // Best effort: the user is signed out here even when the server cannot be
+    // reached or the token is already expired.
+    await parser.logout();
+    await SessionManager.signOut(parser.sharedPreferencesManager);
   }
 }

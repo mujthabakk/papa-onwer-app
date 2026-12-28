@@ -1506,6 +1506,12 @@ class _AdsPublishScreenState extends State<AdsPublishScreen> {
   // Duration List Widget
   Widget _buildDurationList(
       AdsPublishController value, List<AdPlanModel> products, int? selectedIdx) {
+    if (products.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text('Ad plans are not available. Please try again.'.tr),
+      );
+    }
     return SizedBox(
       height: 180,
       child: ListView.separated(

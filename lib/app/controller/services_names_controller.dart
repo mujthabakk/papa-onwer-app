@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -36,24 +37,31 @@ class ServicesNamesController extends GetxController implements GetxService {
   }
 
   Future<void> getSelectedServiceNames(int catId) async {
-    //print(catId);
-    var response = await parser.selectCategories({"id": catId});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _serviceList = [];
-      body.forEach((data) {
-        ServiceNameModel services = ServiceNameModel.fromJson(data);
-        _serviceList.add(services);
-      });
+    try {
+      //print(catId);
+      var response = await parser.selectCategories({"id": catId});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _serviceList = [];
+        ApiService.asMapList(body).forEach((data) {
+          ServiceNameModel services = ServiceNameModel.fromJson(data);
+          _serviceList.add(services);
+        });
 
-      debugPrint(serviceList.length.toString());
-      _serviceList = _serviceList.reversed.toList();
-    } else {
-      ApiChecker.checkApi(response);
+        debugPrint(serviceList.length.toString());
+        _serviceList = _serviceList.reversed.toList();
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void saveServicesNames(String id) {

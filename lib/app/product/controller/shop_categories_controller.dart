@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -31,24 +32,31 @@ class ShopCategoriesController extends GetxController implements GetxService {
   }
 
   Future<void> getAllProductsCate() async {
-    var response = await parser.getAllProductsCate();
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'] ?? myMap['categories'];
-      _productsList = [];
-      if (body is List) {
-        for (final data in body) {
-          if (data is! Map) continue;
-          _productsList.add(ProductsCategoriesModel.fromJson(
-              Map<String, dynamic>.from(data)));
+    try {
+      var response = await parser.getAllProductsCate();
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'] ?? myMap['categories'];
+        _productsList = [];
+        if (body is List) {
+          for (final data in body) {
+            if (data is! Map) continue;
+            _productsList.add(ProductsCategoriesModel.fromJson(
+                Map<String, dynamic>.from(data)));
+          }
         }
+        debugPrint(productList.length.toString());
+      } else {
+        ApiChecker.checkApi(response);
       }
-      debugPrint(productList.length.toString());
-    } else {
-      ApiChecker.checkApi(response);
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   void saveProductsCate(String id) {
@@ -75,7 +83,7 @@ class ShopCategoriesController extends GetxController implements GetxService {
       return;
     }
     final response = await parser.createCategory({'name': trimmed, 'status': 1});
-    if (response.statusCode == 200) {
+    if (response.isSuccess) {
       await getAllProductsCate();
       showToast('Category created');
     } else {

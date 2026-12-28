@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
@@ -27,7 +28,8 @@ class PackagesCategoriesController extends GetxController
     if (Get.arguments[0] != null && Get.arguments[0] != '') {
       var ids = Get.arguments[0].toString(); // 1,2,3,4;
       ids.split(',').forEach((element) {
-        selectedServices.add(int.parse(element));
+        final serviceId = int.tryParse(element.trim());
+        if (serviceId != null) selectedServices.add(serviceId);
       });
     }
 
@@ -37,33 +39,40 @@ class PackagesCategoriesController extends GetxController
   }
 
   Future<void> getServices() async {
-    var response = await parser
-        .getServices({"id": parser.sharedPreferencesManager.getString('uid')});
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      var body = myMap['data'];
-      _servicesList = [];
-      body.forEach((element) {
-        ServicesModel service = ServicesModel.fromJson(element);
-        var index = selectedServices.indexOf(service.id as int);
-        if (index >= 0) {
-          service.isChecked = true;
-        } else {
-          service.isChecked = false;
-        }
-        _servicesList.add(service);
-        _servicesList = _servicesList.reversed.toList();
+    try {
+      var response = await parser
+          .getServices({"id": parser.sharedPreferencesManager.getString('uid')});
+      apiCalled = true;
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        var body = myMap['data'];
+        _servicesList = [];
+        ApiService.asMapList(body).forEach((element) {
+          ServicesModel service = ServicesModel.fromJson(element);
+          var index = selectedServices.indexOf(service.id as int);
+          if (index >= 0) {
+            service.isChecked = true;
+          } else {
+            service.isChecked = false;
+          }
+          _servicesList.add(service);
+          _servicesList = _servicesList.reversed.toList();
 
-        debugPrint(response.bodyString.toString());
-      });
+          debugPrint(response.bodyString.toString());
+        });
 
-      // FIX: Rebuild the selectedServicePrice list after loading services
-      _rebuildSelectedServicePrice();
-    } else {
-      ApiChecker.checkApi(response);
+        // FIX: Rebuild the selectedServicePrice list after loading services
+        _rebuildSelectedServicePrice();
+      } else {
+        ApiChecker.checkApi(response);
+      }
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   // FIX: New method to rebuild the price list based on selected services

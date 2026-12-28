@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_otp_text_field/flutter_otp_text_field.dart';
 import 'package:geolocator/geolocator.dart';
@@ -510,54 +511,61 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
   }
 
   Future<void> loadActiveCountries() async {
-    String country = 'IN';
-    String lang = 'en';
-    if (Get.isRegistered<LocaleController>()) {
-      final locale = Get.find<LocaleController>();
-      if (locale.countryCode.isNotEmpty) country = locale.countryCode;
-      if (locale.languageCode.isNotEmpty) lang = locale.languageCode;
-    }
-    Response response =
-        await parser.getActiveCountries(country: country, lang: lang);
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(response.body);
-      List? body = myMap['countries'] is List
-          ? myMap['countries'] as List
-          : (myMap['data'] is List ? myMap['data'] as List : null);
-      _countryList = [];
-      final seen = <String>{};
-      if (body != null) {
-        for (final data in body) {
-          if (data is! Map) continue;
-          final parsed =
-              SignupCountryModel.fromJson(Map<String, dynamic>.from(data));
-          final key = parsed.countryCode.isNotEmpty
-              ? parsed.countryCode
-              : parsed.code;
-          if (key.isEmpty || seen.contains(key)) continue;
-          seen.add(key);
-          _countryList.add(parsed);
-        }
-      }
+    try {
+      String country = 'IN';
+      String lang = 'en';
       if (Get.isRegistered<LocaleController>()) {
-        Get.find<LocaleController>().applyCurrencyFromApi(myMap);
+        final locale = Get.find<LocaleController>();
+        if (locale.countryCode.isNotEmpty) country = locale.countryCode;
+        if (locale.languageCode.isNotEmpty) lang = locale.languageCode;
       }
-      if (_selectedCountry == null && _countryList.isNotEmpty) {
-        SignupCountryModel match = _countryList.first;
-        if (Get.isRegistered<LocaleController>()) {
-          final code =
-              Get.find<LocaleController>().countryCode.toUpperCase();
-          final found = _countryList.where(
-              (c) => c.code.toUpperCase() == code || c.isoCode.toUpperCase() == code);
-          if (found.isNotEmpty) match = found.first;
+      Response response =
+          await parser.getActiveCountries(country: country, lang: lang);
+      apiCalled = true;
+      if (response.isSuccess) {
+        final myMap = response.jsonMap;
+        List? body = myMap['countries'] is List
+            ? myMap['countries'] as List
+            : (myMap['data'] is List ? myMap['data'] as List : null);
+        _countryList = [];
+        final seen = <String>{};
+        if (body != null) {
+          for (final data in body) {
+            if (data is! Map) continue;
+            final parsed =
+                SignupCountryModel.fromJson(Map<String, dynamic>.from(data));
+            final key = parsed.countryCode.isNotEmpty
+                ? parsed.countryCode
+                : parsed.code;
+            if (key.isEmpty || seen.contains(key)) continue;
+            seen.add(key);
+            _countryList.add(parsed);
+          }
         }
-        onCountryChanged(match, fetchCities: true);
+        if (Get.isRegistered<LocaleController>()) {
+          Get.find<LocaleController>().applyCurrencyFromApi(myMap);
+        }
+        if (_selectedCountry == null && _countryList.isNotEmpty) {
+          SignupCountryModel match = _countryList.first;
+          if (Get.isRegistered<LocaleController>()) {
+            final code =
+                Get.find<LocaleController>().countryCode.toUpperCase();
+            final found = _countryList.where(
+                (c) => c.code.toUpperCase() == code || c.isoCode.toUpperCase() == code);
+            if (found.isNotEmpty) match = found.first;
+          }
+          onCountryChanged(match, fetchCities: true);
+        } else {
+          update();
+        }
       } else {
+        ApiChecker.checkApi(response);
         update();
       }
-    } else {
-      ApiChecker.checkApi(response);
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
       update();
     }
   }
@@ -628,8 +636,8 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
 
   Future<void> fetchCitiesForCountry(String countryCode) async {
     Response response = await parser.getActiveCities(countryCode);
-    if (response.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      final myMap = response.jsonMap;
       final body = myMap['data'];
       _cityList = [];
       if (body is List) {
@@ -723,8 +731,8 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
         await parser.getRegisterTypes(country: _registerCountryName());
     typesLoaded = true;
     var fromApi = <RegisterUserType>[];
-    if (response.statusCode == 200 && response.body is Map) {
-      final body = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess && response.body is Map) {
+      final body = response.jsonMap;
       fromApi = _parseRegisterTypes(
         body['data'] ?? body['types'] ?? body['user_types'],
       );
@@ -831,7 +839,7 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
   }
 
   void getCurrentLocation() async {
-    print('get location');
+    debugPrint('get location');
     LocationPermission permission;
 
     // Check if location services are enabled.
@@ -974,9 +982,9 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
           barrierDismissible: false);
       Response response = await parser.uploadImage(pickedFile);
       Get.back();
-      if (response.statusCode == 200) {
-        if (response.body['data'] != null && response.body['data'] != '') {
-          dynamic body = response.body["data"];
+      if (response.isSuccess) {
+        if (response.jsonMap['data'] != null && response.jsonMap['data'] != '') {
+          dynamic body = response.jsonMap["data"];
           if (body['image_name'] != null && body['image_name'] != '') {
             if (type == 1) {
               cover = body['image_name'];
@@ -1035,31 +1043,19 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
     var response = await parser.verifyEmail(body);
     Get.back();
     debugPrint(response.bodyString);
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+    if (response.isSuccess) {
+      Map<String, dynamic> myMap = response.jsonMap;
       if (myMap['data'] != '' && myMap['data'] == true) {
-        smsId = myMap['otp_id'];
+        smsId = int.tryParse('${myMap['otp_id']}') ?? smsId;
         FocusManager.instance.primaryFocus?.unfocus();
         onEmailModal();
       } else {
         if (myMap['success'] == false && myMap['status'] == 500) {
-          debugPrint(myMap['message'.tr]);
-          showToast(myMap['message'.tr]);
+          showToast(ApiService.errorMessage(response));
         } else {
           showToast('Something went wrong while signup'.tr);
         }
       }
-    } else if (response.statusCode == 401) {
-      showToast('Something went wrong while signup'.tr);
-      update();
-    } else if (response.statusCode == 500) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      if (myMap['message'] != '') {
-        showToast(myMap['message'.tr]);
-      } else {
-        showToast('Something went wrong'.tr);
-      }
-      update();
     } else {
       ApiChecker.checkApi(response);
       update();
@@ -1176,54 +1172,61 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
   }
 
   Future<void> onOtpSubmit(String type, String way) async {
-    if (otpCode.length < 6) {
-      showToast('Please enter OTP'.tr);
-      return;
-    }
-    isLogin.value = true;
-    update();
-    var param = {
-      'id': smsId,
-      'otp': otpCode,
-      'type': type,
-      'mobile': mobileTextEditor.text,
-      'email': emailTextEditor.text,
-    };
-    Response response = await parser.verifyOTP(param);
-    debugPrint(response.bodyString.toString());
-    isLogin.value = false;
+    try {
+      if (otpCode.length < 6) {
+        showToast('Please enter OTP'.tr);
+        return;
+      }
+      isLogin.value = true;
+      update();
+      var param = {
+        'id': smsId,
+        'otp': otpCode,
+        'type': type,
+        'mobile': mobileTextEditor.text,
+        'email': emailTextEditor.text,
+      };
+      Response response = await parser.verifyOTP(param);
+      debugPrint(response.bodyString.toString());
+      isLogin.value = false;
 
-    if (response.statusCode == 200) {
-      Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-      bool isSuccess = myMap['success'] == true || myMap['success'] == 'true';
-      bool hasData = myMap['data'] != null && myMap['data'] != '';
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
+        bool isSuccess = myMap['success'] == true || myMap['success'] == 'true';
+        bool hasData = myMap['data'] != null && myMap['data'] != '';
 
-      if (isSuccess || hasData) {
-        if (Get.isDialogOpen == true) {
-          Get.back();
-        }
-        if (way == 'email') {
-          emailVerified = true;
+        if (isSuccess || hasData) {
+          if (Get.isDialogOpen == true) {
+            Get.back();
+          }
+          if (way == 'email') {
+            emailVerified = true;
+          } else {
+            phoneVerified = true;
+          }
+          update();
+          if (_pendingRegisterAfterOtp &&
+              (way == 'email' || way == 'mobile')) {
+            _pendingRegisterAfterOtp = false;
+            await _submitRegisterRequest();
+          } else if (way == 'email') {
+            successToast('Your Email is Verified'.tr);
+          } else {
+            successToast('Your Phone Number is Verified');
+          }
         } else {
-          phoneVerified = true;
-        }
-        update();
-        if (_pendingRegisterAfterOtp &&
-            (way == 'email' || way == 'mobile')) {
-          _pendingRegisterAfterOtp = false;
-          await _submitRegisterRequest();
-        } else if (way == 'email') {
-          successToast('Your Email is Verified'.tr);
-        } else {
-          successToast('Your Phone Number is Verified');
+          update();
+          showToast(_apiMessage(response, fallback: 'Invalid OTP'.tr));
         }
       } else {
         update();
         showToast(_apiMessage(response, fallback: 'Invalid OTP'.tr));
       }
-    } else {
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      isLogin.value = false;
       update();
-      showToast(_apiMessage(response, fallback: 'Invalid OTP'.tr));
     }
   }
 
@@ -1280,8 +1283,8 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
       };
       Response response = await parser.checkPhoneExist(param);
       Get.back();
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
         if (myMap['data'] != '' && myMap['data'] == true) {
           FocusManager.instance.primaryFocus?.unfocus();
           Get.toNamed(AppRouter.getFirebaseAuthRoutes(), arguments: [
@@ -1291,22 +1294,6 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
           ]);
         } else {
           showToast('Something went wrong while signup'.tr);
-        }
-        update();
-      } else if (response.statusCode == 401) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        if (myMap['message'] != '') {
-          showToast(myMap['message'.tr]);
-        } else {
-          showToast('Something went wrong'.tr);
-        }
-        update();
-      } else if (response.statusCode == 500) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        if (myMap['message'] != '') {
-          showToast(myMap['message'.tr]);
-        } else {
-          showToast('Something went wrong'.tr);
         }
         update();
       } else {
@@ -1321,30 +1308,14 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
         'mobile': mobileTextEditor.text
       };
       Response response = await parser.verifyPhone(param);
-      if (response.statusCode == 200) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
+      if (response.isSuccess) {
+        Map<String, dynamic> myMap = response.jsonMap;
         if (myMap['data'] != '' && myMap['data'] == true) {
-          smsId = myMap['otp_id'];
+          smsId = int.tryParse('${myMap['otp_id']}') ?? smsId;
           FocusManager.instance.primaryFocus?.unfocus();
           sendSMS('phone');
         } else {
           showToast('Something went wrong while signup'.tr);
-        }
-        update();
-      } else if (response.statusCode == 401) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        if (myMap['message'] != '') {
-          showToast(myMap['message'.tr]);
-        } else {
-          showToast('Something went wrong'.tr);
-        }
-        update();
-      } else if (response.statusCode == 500) {
-        Map<String, dynamic> myMap = Map<String, dynamic>.from(response.body);
-        if (myMap['message'] != '') {
-          showToast(myMap['message'.tr]);
-        } else {
-          showToast('Something went wrong'.tr);
         }
         update();
       } else {
@@ -1463,7 +1434,7 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
 
   String _apiMessage(Response response, {required String fallback}) {
     if (response.body is Map) {
-      final map = Map<String, dynamic>.from(response.body);
+      final map = response.jsonMap;
       final message = map['message']?.toString().trim() ?? '';
       if (message.isNotEmpty) return message;
       final error = map['error']?.toString().trim() ?? '';
@@ -1495,8 +1466,8 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
         'mobile': mobileTextEditor.text.trim(),
       });
       if (response.body is Map) {
-        final myMap = Map<String, dynamic>.from(response.body);
-        if (response.statusCode == 200 &&
+        final myMap = response.jsonMap;
+        if (response.isSuccess &&
             myMap['success'] != false &&
             (myMap['data'] == true || myMap['otp_id'] != null)) {
           smsId = int.tryParse(myMap['otp_id']?.toString() ?? '') ?? smsId;
@@ -1529,11 +1500,11 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
       };
       final response = await parser.checkPhoneExist(param);
       if (response.body is Map) {
-        final myMap = Map<String, dynamic>.from(response.body);
+        final myMap = response.jsonMap;
         if (myMap['data'] == true || _isNotFoundMessage(myMap['message'])) {
           return null;
         }
-        if (response.statusCode == 200 && myMap['success'] != false) {
+        if (response.isSuccess && myMap['success'] != false) {
           return null;
         }
         return _apiMessage(
@@ -1541,7 +1512,7 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
           fallback: 'Mobile is already registered'.tr,
         );
       }
-      if (response.statusCode == 200) {
+      if (response.isSuccess) {
         return null;
       }
       return _apiMessage(
@@ -1711,9 +1682,9 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
     _closeLoadingDialog();
     debugPrint(response.bodyString);
 
-    final savedOk = response.statusCode == 200 &&
+    final savedOk = response.isSuccess &&
         !(response.body is Map &&
-            Map<String, dynamic>.from(response.body)['success'] == false);
+            response.jsonMap['success'] == false);
     if (savedOk) {
       Get.generalDialog(
           pageBuilder: (context, __, ___) => AlertDialog(

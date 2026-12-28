@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 /*Papabear*/
-import 'package:image_picker/image_picker.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:ultimate_salon_owner_flutter/app/helper/shared_pref.dart';
 import 'package:get/get.dart';
@@ -12,16 +12,10 @@ class CancelAllParser {
   CancelAllParser(
       {required this.sharedPreferencesManager, required this.apiService});
 
-  Future<Response> onCreateProducts(dynamic body) async {
-    var response = await apiService.postPrivate(AppConstants.createPackages,
-        body, sharedPreferencesManager.getString('token') ?? '');
-    return response;
-  }
-
   Future<Response> markHoliday(String date, int status) async {
     var response;
 
-    print('status $status');
+    debugPrint('status $status');
 
     response = await apiService.postPrivate(
         AppConstants.markHoliday,
@@ -33,17 +27,6 @@ class CancelAllParser {
 
   String getUID() {
     return sharedPreferencesManager.getString('uid') ?? '';
-  }
-
-  Future<Response> uploadImage(XFile data) async {
-    return await apiService
-        .uploadFiles(AppConstants.uploadImage, [MultipartBody('image', data)]);
-  }
-
-  Future<Response> getByID(var body) async {
-    var response = await apiService.postPrivate(AppConstants.getPackagesById,
-        body, sharedPreferencesManager.getString('token') ?? '');
-    return response;
   }
 
   Future<Response> getCalendarView() async {
@@ -72,11 +55,5 @@ class CancelAllParser {
 
   String getUId() {
     return sharedPreferencesManager.getString('uid') ?? '';
-  }
-
-  Future<Response> updatePackages(var body) async {
-    var response = await apiService.postPrivate(AppConstants.packagesUpdate,
-        body, sharedPreferencesManager.getString('token') ?? '');
-    return response;
   }
 }

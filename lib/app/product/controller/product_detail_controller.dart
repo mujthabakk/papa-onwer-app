@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/backend/api/api.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/api/handler.dart';
 import 'package:ultimate_salon_owner_flutter/app/product/api/products_parse.dart';
@@ -126,9 +127,9 @@ class ProductDetailController extends GetxController implements GetxService {
       'id': product.id,
       'quantity': previewQuantity,
     });
-    if (response.statusCode == 200 && response.body is Map) {
+    if (response.isSuccess && response.body is Map) {
       cartAmount =
-          CartAmountModel.fromJson(Map<String, dynamic>.from(response.body));
+          CartAmountModel.fromJson(response.jsonMap);
       product.deliveryCharge = cartAmount.deliveryCharge;
       product.quantityAmount = cartAmount.quantityAmount;
       product.totalAmount = cartAmount.totalAmount;
@@ -142,46 +143,53 @@ class ProductDetailController extends GetxController implements GetxService {
   }
 
   Future<void> load(dynamic id) async {
-    apiCalled = false;
-    previewQuantity = 1;
-    update();
-    final response = await parser.getProductById(id, quantity: previewQuantity);
-    apiCalled = true;
-    if (response.statusCode == 200) {
-      final myMap = Map<String, dynamic>.from(response.body);
-      final data = myMap['data'];
-      if (data is Map) {
-        product = ProductsModel.fromJson(Map<String, dynamic>.from(data));
-        selectedVariant = null;
-        cartAmount = CartAmountModel.fromJson(Map<String, dynamic>.from(data));
+    try {
+      apiCalled = false;
+      previewQuantity = 1;
+      update();
+      final response = await parser.getProductById(id, quantity: previewQuantity);
+      apiCalled = true;
+      if (response.isSuccess) {
+        final myMap = response.jsonMap;
+        final data = myMap['data'];
+        if (data is Map) {
+          product = ProductsModel.fromJson(Map<String, dynamic>.from(data));
+          selectedVariant = null;
+          cartAmount = CartAmountModel.fromJson(Map<String, dynamic>.from(data));
+        }
+        final embedded = myMap['history'] ??
+            myMap['sections'] ??
+            (data is Map ? data['history'] : null);
+        if (embedded is Map) {
+          history = ProductHistoryBundle.fromResponse({
+            ...myMap,
+            'sections': embedded['sections'] ?? embedded,
+            'counts': myMap['history_counts'] ??
+                myMap['counts'] ??
+                embedded['counts'],
+            'totals': myMap['history_totals'] ?? myMap['totals'],
+          });
+        }
+        await _loadHistory(id);
+        // Ensure slab values match current qty via cartAmount.
+        await refreshCartAmount();
+      } else {
+        ApiChecker.checkApi(response);
       }
-      final embedded = myMap['history'] ??
-          myMap['sections'] ??
-          (data is Map ? data['history'] : null);
-      if (embedded is Map) {
-        history = ProductHistoryBundle.fromResponse({
-          ...myMap,
-          'sections': embedded['sections'] ?? embedded,
-          'counts': myMap['history_counts'] ??
-              myMap['counts'] ??
-              embedded['counts'],
-          'totals': myMap['history_totals'] ?? myMap['totals'],
-        });
-      }
-      await _loadHistory(id);
-      // Ensure slab values match current qty via cartAmount.
-      await refreshCartAmount();
-    } else {
-      ApiChecker.checkApi(response);
+      update();
+    } catch (e, stack) {
+      ApiChecker.onError(e, stack);
+    } finally {
+      apiCalled = true;
+      update();
     }
-    update();
   }
 
   Future<void> _loadHistory(dynamic id) async {
     final response = await parser.getProductHistory(id);
-    if (response.statusCode != 200 || response.body is! Map) return;
+    if (!response.isSuccess || response.body is! Map) return;
     history = ProductHistoryBundle.fromResponse(
-        Map<String, dynamic>.from(response.body));
+        response.jsonMap);
   }
 
   void onOpenHistory() {

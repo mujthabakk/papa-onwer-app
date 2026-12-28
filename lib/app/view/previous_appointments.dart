@@ -866,19 +866,23 @@ class _PreviousAppointmentsScreenState extends State<PreviousAppointmentsScreen>
       return;
     }
 
+    final uid = int.tryParse(controller.parser.getUID());
+    final searchId = int.tryParse(_searchController.text.trim());
+    if (uid == null || searchId == null) return;
+
     _animationController.reset();
 
     int salonId = 0;
     int freelancerId = 0;
 
     if (controller.parser.getType() == 'salon') {
-      salonId = int.parse(controller.parser.getUID());
+      salonId = uid;
     } else {
-      freelancerId = int.parse(controller.parser.getUID());
+      freelancerId = uid;
     }
 
     controller.getAppointmentHistory(
-      int.parse(_searchController.text),
+      searchId,
       salonId,
       freelancerId,
     );

@@ -42,11 +42,8 @@ class HistoryParser {
       );
     }
     final body = {"id": uidVal};
-    var response = await apiService.postPrivate(
-        AppConstants.getSalonOrdersList, body, token);
-    if (response.statusCode == 200) return response;
     return apiService.postPrivate(
-        AppConstants.getFreelancerProductOrders, body, token);
+        AppConstants.getSalonOrdersList, body, token);
   }
 
   /// PDF: combo tab. JWT is enough; id is optional.
@@ -57,16 +54,8 @@ class HistoryParser {
       body['id'] = uidVal;
       body['uid'] = uidVal;
     }
-    var response = await apiService.postPrivate(
+    return apiService.postPrivate(
         AppConstants.getComboProductOrders, body, token);
-    if (response.statusCode == 200) return response;
-    response = await apiService.postPrivate(
-        AppConstants.getComboProductOrderList, body, token);
-    if (response.statusCode == 200) return response;
-    final alias = (getType() == 'salon' || isProductUser())
-        ? AppConstants.getComboSalonOrders
-        : AppConstants.getComboFreelancerOrders;
-    return apiService.postPrivate(alias, body, token);
   }
 
   bool getPremium() {

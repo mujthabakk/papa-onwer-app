@@ -36,11 +36,6 @@ class _ServicesScreenState extends State<ServicesScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: _tabs.length, vsync: this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Get.isRegistered<ServicesController>()) {
-        Get.find<ServicesController>().getServices();
-      }
-    });
   }
 
   @override

@@ -40,7 +40,7 @@ class IndividualProfileCategoriesParser {
       {'id': uid, 'uid': uid},
       token,
     );
-    if (probe.statusCode == 200 &&
+    if (probe.isSuccess &&
         probe.body is Map &&
         probe.body['data'] is Map) {
       final data = Map<String, dynamic>.from(probe.body['data']);
