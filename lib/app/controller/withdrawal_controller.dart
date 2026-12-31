@@ -77,7 +77,7 @@ class WithdrawalsController extends GetxController implements GetxService {
       submitted = response.isSuccess;
       if (!submitted) ApiChecker.checkApi(response);
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       _submitting = false;
     }

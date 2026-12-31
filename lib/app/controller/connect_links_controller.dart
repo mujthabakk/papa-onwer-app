@@ -151,7 +151,7 @@ class ConnectLinksController extends GetxController implements GetxService {
         update();
       }
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       isSaving = false;
       update();

@@ -1223,7 +1223,7 @@ IN WITNESS WHEREOF, the Parties have accepted and agreed to the terms and condit
         showToast(_apiMessage(response, fallback: 'Invalid OTP'.tr));
       }
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       isLogin.value = false;
       update();

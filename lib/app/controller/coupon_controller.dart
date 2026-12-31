@@ -179,7 +179,7 @@ class CouponsController extends GetxController implements GetxService {
       }
       await fetchAllCoupons();
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       isLoading.value = false;
     }
@@ -218,7 +218,7 @@ class CouponsController extends GetxController implements GetxService {
       isLoading.value = false;
       update();
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       isLoading.value = false;
       update();

@@ -25,16 +25,21 @@ class OwnerReviewsModel {
       this.user});
 
   OwnerReviewsModel.fromJson(Map<String, dynamic> json) {
-    id = int.parse(json['id'].toString());
-    uid = int.parse(json['uid'].toString());
-    freelancerId = json['freelancer_id'];
-    notes = json['notes'];
-    rating = double.parse(json['rating'].toString());
-    status = int.parse(json['status'].toString());
-    extraField = json['extra_field'];
-    createdAtRaw = DateTime.parse(json['created_at']);
-    createdAt = Jiffy.parse(json['created_at']).yMMMMd;
-    user = json['user'] != null ? User.fromJson(json['user']) : null;
+    // The API sends numbers and text inconsistently; read both safely.
+    id = int.tryParse('${json['id']}');
+    uid = int.tryParse('${json['uid']}');
+    freelancerId = json['freelancer_id']?.toString();
+    notes = json['notes']?.toString();
+    rating = double.tryParse('${json['rating']}') ?? 0;
+    status = int.tryParse('${json['status']}');
+    extraField = json['extra_field']?.toString();
+    createdAtRaw = DateTime.tryParse('${json['created_at']}');
+    createdAt = createdAtRaw != null
+        ? Jiffy.parseFromDateTime(createdAtRaw!).yMMMMd
+        : '';
+    user = json['user'] is Map
+        ? User.fromJson(Map<String, dynamic>.from(json['user']))
+        : null;
   }
 
   Map<String, dynamic> toJson() {
@@ -63,10 +68,10 @@ class User {
   User({this.id, this.cover, this.firstName, this.lastName});
 
   User.fromJson(Map<String, dynamic> json) {
-    id = int.parse(json['id'].toString());
-    cover = json['cover'];
-    firstName = json['first_name'];
-    lastName = json['last_name'];
+    id = int.tryParse('${json['id']}');
+    cover = json['cover']?.toString();
+    firstName = json['first_name']?.toString();
+    lastName = json['last_name']?.toString();
   }
 
   Map<String, dynamic> toJson() {

@@ -246,7 +246,7 @@ class AdsManagingController extends GetxController implements GetxService {
       }
       update();
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       apiCalled = true;
       isLoading.value = false;

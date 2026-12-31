@@ -121,7 +121,7 @@ class ContactUsController extends GetxController implements GetxService {
         update();
       }
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       isLogin.value = false;
       update();
@@ -175,7 +175,7 @@ class ContactUsController extends GetxController implements GetxService {
         update();
       }
     } catch (e, stack) {
-      ApiChecker.onError(e, stack);
+      ApiChecker.onError(e, stack, true);
     } finally {
       isLogin.value = false;
       update();
