@@ -1,3 +1,5 @@
+import 'package:ultimate_salon_owner_flutter/app/view/widgets/booking_source_chips.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/order_details_controller.dart';
@@ -63,6 +65,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         ],
       ),
       actions: [
+        // A shop (CRM) booking is billed in the CRM, not by Papa Bear.
+        if (!controller.appointmentInfo.isCrm)
         IconButton(
           onPressed: () => controller.showBillSelectionDialog(context),
           icon: Container(
@@ -114,7 +118,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
   Widget _buildContent(OrderDetailsController controller) {
     // Add null safety check here
-    if (controller.appointmentInfo.userInfo == null) {
+    if (controller.appointmentInfo.id == null) {
       return const Center(
         child: Text(
           'No order details available',
@@ -241,6 +245,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
+                BookingSourceChips(
+                  isCrm: controller.appointmentInfo.isCrm,
+                  sourceLabel: controller.appointmentInfo.sourceLabel,
+                  bookingForLabel: controller.appointmentInfo.bookingForLabel,
+                ),
+                const SizedBox(height: 4),
                 Row(
                   children: [
                     Icon(Icons.email_outlined,
@@ -280,6 +290,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           ),
           Row(
             children: [
+              if (!controller.appointmentInfo.isCrm)
               IconButton(
                 onPressed: () {
                   if (user.id != null &&
@@ -308,6 +319,17 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               const SizedBox(width: 4),
               IconButton(
                 onPressed: () {
+                  // A shop (CRM) customer has no app account: no chat, only
+                  // a call, and the number can be empty.
+                  if (controller.appointmentInfo.isCrm) {
+                    final phone = (user.mobile ?? '').trim();
+                    if (phone.isEmpty) {
+                      showToast('No phone number for this customer'.tr);
+                    } else {
+                      controller.makePhoneCall(phone);
+                    }
+                    return;
+                  }
                   controller.onContactInfo(
                     '${user.firstName ?? ''} ${user.lastName ?? ''}',
                     user.mobile ?? '',

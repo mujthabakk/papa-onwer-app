@@ -64,6 +64,8 @@ class _AppointmentsHistoryScreenState extends State<AppointmentsHistoryScreen> {
         ],
       ),
       actions: [
+        // A shop (CRM) booking is billed in the CRM, not by Papa Bear.
+        if (!controller.appointmentInfo.isCrm)
         IconButton(
           onPressed: () => controller.showBillSelectionDialog(context),
           icon: Container(

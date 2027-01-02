@@ -1,3 +1,4 @@
+import 'package:ultimate_salon_owner_flutter/app/view/widgets/booking_source_chips.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
@@ -228,9 +229,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                                          path: value
                                                               .appointmentList[
                                                                   index]
-                                                              .userInfo!
-                                                              .cover
-                                                              .toString(),
+                                                              .userInfo
+                                                              ?.cover,
                                                           fit: BoxFit.cover,
                                                           width: 50,
                                                           height: 50,
@@ -245,7 +245,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                                               .start,
                                                       children: [
                                                         Text(
-                                                          '${value.appointmentList[index].userInfo!.firstName} ${value.appointmentList[index].userInfo!.lastName}',
+                                                          '${value.appointmentList[index].userInfo?.firstName ?? ''} ${value.appointmentList[index].userInfo?.lastName ?? ''}',
                                                           overflow: TextOverflow
                                                               .ellipsis,
                                                           style: const TextStyle(
@@ -254,6 +254,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                                               fontSize: 12,
                                                               color: ThemeProvider
                                                                   .blackColor),
+                                                        ),
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  vertical: 3),
+                                                          child:
+                                                              BookingSourceChips(
+                                                            isCrm: value
+                                                                .appointmentList[
+                                                                    index]
+                                                                .isCrm,
+                                                            sourceLabel: value
+                                                                .appointmentList[
+                                                                    index]
+                                                                .sourceLabel,
+                                                            bookingForLabel: value
+                                                                .appointmentList[
+                                                                    index]
+                                                                .bookingForLabel,
+                                                          ),
                                                         ),
                                                         Row(
                                                           children: [

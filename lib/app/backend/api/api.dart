@@ -119,10 +119,14 @@ class ApiService extends GetxService {
     debugPrint('║ Status : ${res.statusCode} ${res.reasonPhrase ?? ''}');
     final isLocaleCatalog = uri.contains('getUiStrings') ||
         uri.contains('getLanguages');
+    // The CRM login answer holds a token: never write it to the log.
+    final holdsToken = uri.contains('crm/v1/auth');
     debugPrint(
-      isLocaleCatalog
-          ? '║ Response : locale strings (${res.body.length} chars)'
-          : '║ Response : ${_pretty(res.body)}',
+      holdsToken
+          ? '║ Response : hidden (holds a token)'
+          : isLocaleCatalog
+              ? '║ Response : locale strings (${res.body.length} chars)'
+              : '║ Response : ${_pretty(res.body)}',
     );
     debugPrint('╚═════════════════════════════');
   }

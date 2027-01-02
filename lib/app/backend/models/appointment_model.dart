@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:jiffy/jiffy.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/address_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/service_cart_model.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/booking_source.dart';
 
 class AppointmentModel {
   int? id;
@@ -33,6 +34,20 @@ class AppointmentModel {
   SalonInfo? salonInfo;
   IndividualInfo? individualInfo;
   UserModel? userInfo;
+
+  /// `crm` for a booking made at the shop in the CRM, else null.
+  String? source;
+
+  /// `phone` or `walkin` for a CRM booking.
+  String? crmSource;
+
+  /// 0 Kids, 1 Gents, 2 Ladies, 3 Family. Can be null.
+  int? bookingFor;
+
+  bool get isCrm => BookingSource.isCrm(source);
+  String get sourceLabel => BookingSource.label(source, crmSource);
+  String? get bookingForLabel => BookingSource.bookingForLabel(bookingFor);
+
   AppointmentModel(
       {this.id,
       this.uid,
@@ -95,6 +110,9 @@ class AppointmentModel {
     individualInfo = _parseIndividualInfo(
         json['individualInfo'] ?? json['individual_info']);
     userInfo = _parseUserInfo(json['userInfo'] ?? json['user_info'] ?? json['user']);
+    source = _toStr(json['source']);
+    crmSource = _toStr(json['crm_source']);
+    bookingFor = _toInt(json['booking_for']);
   }
 
   Map<String, dynamic> toJson() {

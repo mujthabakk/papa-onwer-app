@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:ultimate_salon_owner_flutter/app/view/crm.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/locale_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/controller/profile_menu_controller.dart';
 import 'package:ultimate_salon_owner_flutter/app/util/app_image.dart';
@@ -298,6 +299,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             );
                           }),
 
+                          // Salons and freelancers only, once the CRM web
+                          // address is set.
+                          if (!value.isProductUser && CrmScreen.isAvailable)
+                            _buildMenuItem(
+                              icon: Icons.storefront_outlined,
+                              title: 'CRM'.tr,
+                              subtitle: 'Bookings, billing and staff'.tr,
+                              onTap: () => value.onCrm(),
+                            ),
                           _buildMenuItem(
                             icon: Icons.local_offer_outlined,
                             title: 'Offers'.tr,

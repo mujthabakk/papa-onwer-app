@@ -206,6 +206,14 @@ class AppConstants {
   static const String getAppointmnetsDetails =
       'api/v1/appoinments/getInfoOwner';
   static const String updateAppointments = 'api/v1/appoinments/update';
+
+  /// Swaps the partner app login token for a CRM token. No body.
+  static const String crmPartnerAuth = 'api/crm/v1/auth/partner';
+
+  /// Web address of the CRM web app, for example `https://crm.example.com`.
+  /// The "CRM" menu entry stays hidden while this is empty: set it once the
+  /// CRM developer has the /partner page live.
+  static const String crmWebUrl = '';
   static const String getAppointmentStatus = 'api/v1/appoinments/getStatus';
   static const String completeAppointments = 'api/v1/appointments/complete';
   static const String markCashPaid = 'api/v1/payments/markCashPaid';

@@ -345,6 +345,10 @@ class ProfileController extends GetxController
     AppNav.toNamed(AppRouter.getCancelAllAppointmentsRoute());
   }
 
+  void onCrm() {
+    AppNav.toNamed(AppRouter.getCrmRoute());
+  }
+
   void onCoupons() {
     AppNav.toNamed(AppRouter.getCouponsRoute());
   }

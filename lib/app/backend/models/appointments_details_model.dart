@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:jiffy/jiffy.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/address_model.dart';
 import 'package:ultimate_salon_owner_flutter/app/backend/models/service_cart_model.dart';
+import 'package:ultimate_salon_owner_flutter/app/util/booking_source.dart';
 
 class AppointmentDetailsModel {
   int? id;
@@ -33,6 +34,20 @@ class AppointmentDetailsModel {
   SalonInfo? salonInfo;
   IndividualInfo? individualInfo;
   UserModel? userInfo;
+
+  /// `crm` for a booking made at the shop in the CRM, else null.
+  String? source;
+
+  /// `phone` or `walkin` for a CRM booking.
+  String? crmSource;
+
+  /// 0 Kids, 1 Gents, 2 Ladies, 3 Family. Can be null.
+  int? bookingFor;
+
+  bool get isCrm => BookingSource.isCrm(source);
+  String get sourceLabel => BookingSource.label(source, crmSource);
+  String? get bookingForLabel => BookingSource.bookingForLabel(bookingFor);
+
   AppointmentDetailsModel(
       {this.id,
       this.uid,
@@ -64,59 +79,57 @@ class AppointmentDetailsModel {
       this.userInfo});
 
   AppointmentDetailsModel.fromJson(Map<String, dynamic> json) {
-    id = int.parse(json['id'].toString());
-    uid = int.parse(json['uid'].toString());
-    freelancerId = int.parse(json['freelancer_id'].toString());
-    salonId = int.parse(json['salon_id'].toString());
-    specialistId = int.parse(json['specialist_id'].toString());
-    appointmentsTo = int.parse(json['appointments_to'].toString());
-    if (int.parse(json['appointments_to'].toString()) == 1) {
-      AddressModel addressInfo =
-          AddressModel.fromJson(jsonDecode(json['address']));
-      address = addressInfo;
-    } else {
-      address = AddressModel();
-    }
-    if (json.containsKey('items') &&
-        json['items'] != null &&
-        json['items'] != '') {
-      var listItems = jsonDecode(json['items']);
-      ServiceCartModel datas = ServiceCartModel.fromJson(listItems);
-      items = datas;
-    } else {
-      items = ServiceCartModel();
-    }
-    couponId = int.parse(json['coupon_id'].toString());
-    coupon = json['coupon'];
-    discount = double.parse(json['discount'].toString());
-    distanceCost = double.parse(json['distance_cost'].toString());
-    total = double.parse(json['total'].toString());
-    serviceTax = double.parse(json['serviceTax'].toString());
-    grandTotal = double.parse(json['grand_total'].toString());
-    payMethod = int.parse(json['pay_method'].toString());
-    paid = json['paid'];
-    saveDate = Jiffy.parse(json['save_date']).yMMMMd;
-    slot = json['slot'];
-    walletUsed = int.parse(json['wallet_used'].toString());
-    walletPrice = double.parse(json['wallet_price'].toString());
-    notes = json['notes'];
-    extraField = json['extra_field'];
-    status = json['status'];
-    createdAt = json['created_at'];
+    id = _i(json['id']);
+    uid = _i(json['uid']);
+    freelancerId = _i(json['freelancer_id']);
+    salonId = _i(json['salon_id']);
+    specialistId = _i(json['specialist_id']);
+    appointmentsTo = _i(json['appointments_to']);
+    final addressMap = _map(json['address']);
+    address = appointmentsTo == 1 && addressMap != null
+        ? AddressModel.fromJson(addressMap)
+        : AddressModel();
+    final itemsMap = _map(json['items']);
+    items = itemsMap != null
+        ? ServiceCartModel.fromJson(itemsMap)
+        : ServiceCartModel();
+    couponId = _i(json['coupon_id']);
+    coupon = json['coupon']?.toString();
+    discount = _d(json['discount']);
+    distanceCost = _d(json['distance_cost']);
+    total = _d(json['total']);
+    serviceTax = _d(json['serviceTax']);
+    grandTotal = _d(json['grand_total']);
+    payMethod = _i(json['pay_method']);
+    paid = json['paid']?.toString();
+    final date = DateTime.tryParse(json['save_date']?.toString() ?? '');
+    saveDate = date != null
+        ? Jiffy.parseFromDateTime(date).yMMMMd
+        : json['save_date']?.toString();
+    slot = json['slot']?.toString();
+    walletUsed = _i(json['wallet_used']);
+    walletPrice = _d(json['wallet_price']);
+    notes = json['notes']?.toString();
+    extraField = json['extra_field']?.toString();
+    status = _i(json['status']) ?? 0;
+    createdAt = json['created_at']?.toString();
+    source = json['source']?.toString();
+    crmSource = json['crm_source']?.toString();
+    bookingFor = _i(json['booking_for']);
     if (json.containsKey('salonInfo')) {
-      salonInfo = json['salonInfo'] != null
+      salonInfo = json['salonInfo'] is Map
           ? SalonInfo.fromJson(json['salonInfo'])
           : null;
     }
 
     if (json.containsKey('individualInfo')) {
-      individualInfo = json['individualInfo'] != null
+      individualInfo = json['individualInfo'] is Map
           ? IndividualInfo.fromJson(json['individualInfo'])
           : null;
     }
 
     if (json.containsKey('userInfo')) {
-      userInfo = json['userInfo'] != null
+      userInfo = json['userInfo'] is Map
           ? UserModel.fromJson(json['userInfo'])
           : null;
     }
@@ -209,30 +222,30 @@ class SalonInfo {
       this.status});
 
   SalonInfo.fromJson(Map<String, dynamic> json) {
-    id = int.parse(json['id'].toString());
-    uid = int.parse(json['uid'].toString());
-    name = json['name'];
-    cover = json['cover'];
-    categories = json['categories'];
-    address = json['address'];
-    lat = json['lat'];
-    lng = json['lng'];
-    cid = int.parse(json['cid'].toString());
-    about = json['about'];
-    rating = double.parse(json['rating'].toString());
-    totalRating = int.parse(json['total_rating'].toString());
-    website = json['website'];
-    timing = json['timing'];
-    images = json['images'];
-    zipcode = json['zipcode'];
-    serviceAtHome = int.parse(json['service_at_home'].toString());
-    verified = int.parse(json['verified'].toString());
-    inHome = int.parse(json['in_home'].toString());
-    popular = int.parse(json['popular'].toString());
-    haveShop = int.parse(json['have_shop'].toString());
-    haveStylist = int.parse(json['have_stylist'].toString());
-    extraField = json['extra_field'];
-    status = int.parse(json['status'].toString());
+    id = _i(json['id']);
+    uid = _i(json['uid']);
+    name = json['name']?.toString();
+    cover = json['cover']?.toString();
+    categories = json['categories']?.toString();
+    address = json['address']?.toString();
+    lat = json['lat']?.toString();
+    lng = json['lng']?.toString();
+    cid = _i(json['cid']);
+    about = json['about']?.toString();
+    rating = _d(json['rating']);
+    totalRating = _i(json['total_rating']);
+    website = json['website']?.toString();
+    timing = json['timing']?.toString();
+    images = json['images']?.toString();
+    zipcode = json['zipcode']?.toString();
+    serviceAtHome = _i(json['service_at_home']);
+    verified = _i(json['verified']);
+    inHome = _i(json['in_home']);
+    popular = _i(json['popular']);
+    haveShop = _i(json['have_shop']);
+    haveStylist = _i(json['have_stylist']);
+    extraField = json['extra_field']?.toString();
+    status = _i(json['status']);
   }
 
   Map<String, dynamic> toJson() {
@@ -322,32 +335,32 @@ class IndividualInfo {
       this.lastName});
 
   IndividualInfo.fromJson(Map<String, dynamic> json) {
-    id = int.parse(json['id'].toString());
-    uid = int.parse(json['uid'].toString());
-    background = json['background'];
-    categories = json['categories'];
-    address = json['address'];
-    lat = json['lat'];
-    lng = json['lng'];
-    cid = json['cid'];
-    about = json['about'];
-    rating = double.parse(json['rating'].toString());
-    feeStart = double.parse(json['fee_start'].toString());
-    totalRating = int.parse(json['total_rating'].toString());
-    website = json['website'];
-    timing = json['timing'];
-    images = json['images'];
-    zipcode = json['zipcode'];
-    verified = int.parse(json['verified'].toString());
-    inHome = int.parse(json['in_home'].toString());
-    popular = int.parse(json['popular'].toString());
-    haveShop = int.parse(json['have_shop'].toString());
-    extraField = json['extra_field'];
-    status = int.parse(json['status'].toString());
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
-    firstName = json['first_name'];
-    lastName = json['last_name'];
+    id = _i(json['id']);
+    uid = _i(json['uid']);
+    background = json['background']?.toString();
+    categories = json['categories']?.toString();
+    address = json['address']?.toString();
+    lat = json['lat']?.toString();
+    lng = json['lng']?.toString();
+    cid = json['cid']?.toString();
+    about = json['about']?.toString();
+    rating = _d(json['rating']);
+    feeStart = _d(json['fee_start']);
+    totalRating = _i(json['total_rating']);
+    website = json['website']?.toString();
+    timing = json['timing']?.toString();
+    images = json['images']?.toString();
+    zipcode = json['zipcode']?.toString();
+    verified = _i(json['verified']);
+    inHome = _i(json['in_home']);
+    popular = _i(json['popular']);
+    haveShop = _i(json['have_shop']);
+    extraField = json['extra_field']?.toString();
+    status = _i(json['status']);
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
+    firstName = json['first_name']?.toString();
+    lastName = json['last_name']?.toString();
   }
 
   Map<String, dynamic> toJson() {
@@ -417,21 +430,21 @@ class UserModel {
       this.updatedAt});
 
   UserModel.fromJson(Map<String, dynamic> json) {
-    id = int.parse(json['id'].toString());
-    firstName = json['first_name'];
-    lastName = json['last_name'];
-    email = json['email'];
-    countryCode = json['country_code'];
-    mobile = json['mobile'];
-    cover = json['cover'];
-    gender = int.parse(json['gender'].toString());
-    type = json['type'];
-    fcmToken = json['fcm_token'];
-    stripeKey = json['stripe_key'];
-    extraField = json['extra_field'];
-    status = int.parse(json['status'].toString());
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
+    id = _i(json['id']);
+    firstName = json['first_name']?.toString();
+    lastName = json['last_name']?.toString();
+    email = json['email']?.toString();
+    countryCode = json['country_code']?.toString();
+    mobile = json['mobile']?.toString();
+    cover = json['cover']?.toString();
+    gender = _i(json['gender']);
+    type = json['type']?.toString();
+    fcmToken = json['fcm_token']?.toString();
+    stripeKey = json['stripe_key']?.toString();
+    extraField = json['extra_field']?.toString();
+    status = _i(json['status']);
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
   }
 
   Map<String, dynamic> toJson() {
@@ -453,4 +466,23 @@ class UserModel {
     data['updated_at'] = updatedAt;
     return data;
   }
+}
+
+int? _i(dynamic value) =>
+    value == null ? null : int.tryParse(value.toString().split('.').first);
+
+double? _d(dynamic value) =>
+    value == null ? null : double.tryParse(value.toString());
+
+Map<String, dynamic>? _map(dynamic value) {
+  dynamic data = value;
+  if (data is String) {
+    if (data.trim().isEmpty) return null;
+    try {
+      data = jsonDecode(data);
+    } catch (_) {
+      return null;
+    }
+  }
+  return data is Map ? Map<String, dynamic>.from(data) : null;
 }

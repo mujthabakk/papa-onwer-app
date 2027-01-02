@@ -782,6 +782,8 @@
 //         (appointment.items?.packages?.isNotEmpty == true);
 //   }
 // }
+import 'package:ultimate_salon_owner_flutter/app/backend/models/appointment_model.dart';
+import 'package:ultimate_salon_owner_flutter/app/view/widgets/booking_source_chips.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -1292,6 +1294,14 @@ class _AppointmentScreenState extends State<AppointmentScreen>
                   fontWeight: FontWeight.w500,
                 ),
               ),
+              if (appointment is AppointmentModel) ...[
+                const SizedBox(height: 4),
+                BookingSourceChips(
+                  isCrm: appointment.isCrm,
+                  sourceLabel: appointment.sourceLabel,
+                  bookingForLabel: appointment.bookingForLabel,
+                ),
+              ],
             ],
           ),
         ),

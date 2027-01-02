@@ -75,6 +75,7 @@ import 'package:ultimate_salon_owner_flutter/app/view/individual_categories.dart
 import 'package:ultimate_salon_owner_flutter/app/view/individual_cities.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/profile_individual.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/notifications.dart';
+import 'package:ultimate_salon_owner_flutter/app/view/crm.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/packages_specialist.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/premium.dart';
 import 'package:ultimate_salon_owner_flutter/app/view/previous_appointments.dart';
@@ -198,6 +199,7 @@ class AppRouter {
   static const String registerCategoriesRoutes = '/register_categories';
   static const String holidays = '/holidays';
   static const String notifications = '/notifications';
+  static const String crm = '/crm';
   static const String previousAppointmentRoutes = '/previousAppointmentRoutes';
 
   static String getInitialRoute() => initial;
@@ -205,6 +207,7 @@ class AppRouter {
 
   static String getVerifyRoute() => verifyRoutes;
   static String getNotifications() => notifications;
+  static String getCrmRoute() => crm;
 
   static String getSignUpRoute() => signUpRoutes;
   static String getProductSignUpRoute() => productSignUpRoutes;
@@ -510,6 +513,7 @@ class AppRouter {
         name: notifications,
         page: () => const NotificationScreen(),
         binding: NotificationBinding()),
+    GetPage(name: crm, page: () => const CrmScreen()),
     GetPage(
         name: analyticsRoutes,
         page: () => const AnalyticScreen(),

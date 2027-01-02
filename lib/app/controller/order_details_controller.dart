@@ -306,6 +306,17 @@ class OrderDetailsController extends GetxController implements GetxService {
     return trimmed;
   }
 
+  /// The server can refuse a change (HTTP 400, success false), for example
+  /// when the new time is already taken. Show its reason, then load the
+  /// booking and the list again so the screen shows what is really saved.
+  void _onUpdateRefused(Response response) {
+    ApiChecker.checkApi(response);
+    getAppointmentDetails();
+    if (Get.isRegistered<AppointmentController>()) {
+      Get.find<AppointmentController>().getList();
+    }
+  }
+
   void _goBackToHistory() {
     if (Get.isRegistered<AppointmentController>()) {
       final appointmentController = Get.find<AppointmentController>();
@@ -331,8 +342,7 @@ class OrderDetailsController extends GetxController implements GetxService {
       final updateResponse = await parser.updateAppointments(updateBody);
       if (!updateResponse.isSuccess) {
         _hideLoadingDialog();
-        ApiChecker.checkApi(updateResponse);
-        update();
+        _onUpdateRefused(updateResponse);
         return;
       }
 
@@ -512,7 +522,7 @@ class OrderDetailsController extends GetxController implements GetxService {
         successToast('Status Updated'.tr);
         _goBackToHistory();
       } else {
-        ApiChecker.checkApi(response);
+        _onUpdateRefused(response);
       }
       update();
     } catch (e) {
